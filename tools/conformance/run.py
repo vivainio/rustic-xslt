@@ -486,6 +486,8 @@ def run_case(case, base, registry, driver, suite_root=None):
     for a in result:
         preflight(a)
     request = {"source": "", "params": {}}
+    if MAX_STEPS:
+        request["maxSteps"] = MAX_STEPS
     for env in children(case, "environment"):
         registry[id(env)] = env, base
         resolved = environment(env, registry)
@@ -538,6 +540,8 @@ def infer_initial_template(request):
     ):
         request["initialTemplate"] = "Q{http://www.w3.org/1999/XSL/Transform}initial-template"
 
+MAX_STEPS = None
+
 def baseline_sets(baseline):
     # Keep surveyed sets that currently have no passing cases in reports too.
     return set(baseline.get("selected_sets", [case[0] for case in baseline["passing_cases"]]))
@@ -550,6 +554,8 @@ def main():
     parser.add_argument("--report", type=Path, default=Path("conformance-results/xslt30.json"))
     parser.add_argument("--allow-other-revision", action="store_true")
     parser.add_argument("--baseline", type=Path, help="gate only the committed passing cases; all other statuses remain reported")
+    parser.add_argument("--skip-sets", default="", help="comma-separated test sets to leave out (e.g. unicode-90,regex-classes, which need >30M steps and hundreds of MB per case)")
+    parser.add_argument("--max-steps", type=int, help="per-transformation step limit (driver default 1,000,000); large values can use a lot of memory")
     parser.add_argument("--skip-passing", type=Path, help="skip cases that pass in this baseline or earlier report; they are not rerun or counted")
     args = parser.parse_args()
     if args.skip_passing and args.baseline:
@@ -572,6 +578,8 @@ def main():
     if dirty or revision != PIN and not args.allow_other_revision:
         parser.error(f"suite must be clean and pinned to {PIN}; got {revision}, dirty={bool(dirty)}")
     subprocess.run(["cargo", "build", "--offline", "--features", "conformance", "--example", "reference_driver"], cwd=ROOT, check=True)
+    global MAX_STEPS
+    MAX_STEPS = args.max_steps
     driver = Driver(ROOT / "target/debug/examples/reference_driver")
     root = parse_catalog(catalog)
     registry = {e.get("name"): (e, args.suite) for e in children(root, "environment")}
@@ -582,11 +590,12 @@ def main():
     if baseline is not None and not sets:
         sets = baseline_sets(baseline)
     found = set()
+    skip_sets = set(filter(None, args.skip_sets.split(',')))
     skipped = 0
     try:
         for ref in children(root, "test-set"):
             name = ref.get("name")
-            if sets and name not in sets:
+            if sets and name not in sets or name in skip_sets:
                 continue
             found.add(name)
             path = args.suite / ref.get("file")

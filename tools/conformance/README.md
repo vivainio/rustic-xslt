@@ -29,6 +29,10 @@ python3 -m unittest discover -s tools/conformance -p 'test_*.py'
 To iterate on failures only, add `--skip-passing tools/conformance/baseline.json`
 (or an earlier report); those cases are not rerun. It cannot be combined with `--baseline`.
 
+The `unicode-90` and `regex-classes` sets enumerate every code point and currently exceed
+30M steps and hundreds of MB per case; leave them out of routine runs with
+`--skip-sets unicode-90,regex-classes`. Do not raise `--max-steps` for them without a memory guard.
+
 The gate fails for missing or regressed baseline cases. Other failures and
 harness errors are still named and counted, never reclassified as passes.
 The current gate contains 1,376 passing cases out of 2,203 selected cases: 227 engine
