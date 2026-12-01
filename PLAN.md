@@ -1,8 +1,11 @@
 # Rust XSLT engine port
 
-> Current delivery priority: [practical Schematron validation](SCHEMATRON_PLAN.md).
-> The milestones below are the original broad port plan; use the Schematron
-> plan to choose the next feature work and PROGRESS.md for implementation history.
+> The Schematron milestone is complete: see [SCHEMATRON_STATUS.md](SCHEMATRON_STATUS.md).
+> Next priorities: (1) measure real conformance with the QT3/XSLT suites and fix
+> the incomplete external checkout; (2) remove structural limits (function
+> recursion cap, tree re-traversal); (3) drive features from a real workload.
+> The milestones below are the original plan; much of 1-5 is implemented, so
+> check PROGRESS.md and `tests/` before treating an item as open.
 
 ## Scope and baseline
 
@@ -18,8 +21,8 @@ schema-aware XSLT to a separate optional milestone: excluding a public XSD
 API does not remove the schema compiler and validator needed by
 `xsl:import-schema`, typed nodes, and validation instructions.
 
-The repository is currently empty. This document plans the port; it does not
-claim any implemented functionality or measured Rust conformance.
+This document was written when the repository was empty. It does not claim
+measured Rust conformance; PROGRESS.md records what is implemented.
 
 ## Size and source map
 
