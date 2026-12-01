@@ -380,7 +380,8 @@ def assertion(a, response, base, driver=None):
         if kind == "assert-serialization-error":
             actual = [code for code in actual if code.startswith("SE")]
         ok = any(c in codes or "*" in codes and not c.startswith(("RUST_", "INTERNAL")) for c in actual)
-        return ok, f"expected error {codes}; got {actual}"
+        detail = "".join(f" ({e['message']})" for e in errors if e["code"].startswith("RUST_"))
+        return ok, f"expected error {codes}; got {actual}{detail}"
     if errors:
         e = errors[0]
         return False, f"{e['code']}: {e['message']}"
