@@ -279,6 +279,14 @@ impl Stylesheet {
         Ok(result)
     }
     /// Compile a stylesheet whose `xsl:include` hrefs are loaded through `resolver`.
+    ///
+    /// The resolver also supplies packages for `xsl:use-package`. It is called with the key
+    /// `package:NAME@VERSION-SPEC` (for example `package:urn:example@1.*`; the spec is `*` when the
+    /// declaration has no `package-version`) and must return the text of the best matching
+    /// `xsl:package`, or an error, which is reported as XTSE3000. Used packages are merged
+    /// into one component namespace, so a private component of a used package can clash with one of
+    /// the same name in the using package; `xsl:override` declarations replace components for the
+    /// used package's own calls as well.
     pub fn compile_with_resolver(
         source: &str,
         resolver: &dyn Fn(&str) -> Result<String, Diagnostic>,

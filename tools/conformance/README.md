@@ -29,6 +29,12 @@ python3 -m unittest discover -s tools/conformance -p 'test_*.py'
 To iterate on failures only, add `--skip-passing tools/conformance/baseline.json`
 (or an earlier report); those cases are not rerun. It cannot be combined with `--baseline`.
 
+Packages: `<package role="principal"/>` is the entry stylesheet, and other `<package>` elements
+(named by their `uri` and `package-version`) are handed to the development driver, which answers
+the engine's `package:NAME@VERSION-SPEC` requests with the highest matching version. The package
+component model (xsl:expose and xsl:accept visibility rules, conflicts between used packages) is only
+partly implemented, so many of the `expose`, `accept` and `override` cases still fail.
+
 The `unicode-90` and `regex-classes` sets enumerate every code point and currently exceed
 30M steps and hundreds of MB per case; leave them out of routine runs with
 `--skip-sets unicode-90,regex-classes`. Do not raise `--max-steps` for them without a memory guard.
