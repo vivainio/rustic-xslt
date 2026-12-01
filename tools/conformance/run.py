@@ -162,7 +162,7 @@ def parameters(nodes, allow_tunnel=False, tunnel=False):
     for p in nodes:
         if tag(p) != "param":
             raise HarnessError(f"unsupported initial-entry child: {tag(p)}")
-        check_attrs(p, ["name", "select", "static", "tunnel"])
+        check_attrs(p, ["name", "select", "static", "tunnel", "as"])
         if p.get("static", "no") != "no":
             raise HarnessError("static catalog parameters")
         flag = p.get("tunnel", "no").strip()
@@ -186,6 +186,13 @@ def parameters(nodes, allow_tunnel=False, tunnel=False):
             value = {"type": "empty"}
         else:
             raise HarnessError("unsupported catalog parameter expression")
+        declared = p.get("as")
+        if declared is not None:
+            # Only accept declarations the literal already satisfies; no coercion is done.
+            actual = ("xs:string" if isinstance(value, str) else
+                      "xs:boolean" if isinstance(value, bool) else value.get("type"))
+            if declared.strip() not in {actual, f"xs:{actual}"} or actual == "empty":
+                raise HarnessError(f"unsupported catalog parameter type: {declared}")
         name = component_name(p)
         if name in seen:
             raise HarnessError(f"duplicate catalog parameter: {name}")
@@ -261,6 +268,9 @@ def dependencies(node):
         elif kind == "feature" and value in {"streaming", "schema_aware", "schemaImport", "schemaValidation", "schemaAware", "static_typing", "staticTyping", "streaming-fallback"}:
             if positive:
                 raise ProfileExcluded(f"optional processor profile: {value}")
+        elif kind == "unicode-version":
+            # Run these cases and report the real outcome; no version is excluded.
+            pass
         elif kind == "feature" and value in {"backwards_compatibility", "namespace_axis", "serialization", "XPath_3.1", "dynamic_evaluation"}:
             if not positive:
                 raise ProfileExcluded(f"requires processor without {value}")

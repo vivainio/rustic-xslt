@@ -4,7 +4,7 @@ This is a **partial** runner for W3C's XSLT catalog, not a published conformance
 measurement. The external suite is not distributed with this repository.
 
 The reference source pins `xslt30-test` to
-`fddf1cf920087e791f13315d68dfbe931d97dc56`. Clone the official repository,
+`fddf1cf920087e791f13315d68dfbe874d97dc56`. Clone the official repository,
 check out that revision, then run:
 
 ```sh
