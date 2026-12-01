@@ -51,7 +51,7 @@ and serialization selection. Supported assertions: exact W3C error codes
 (including explicit `*`), structural `assert-xml`, exact `assert-serialization` (with explicit prefix ignoring),
 `serialization-matches` via XPath regexes, exact `assert-serialization-error`,
 secondary `assert-result-document` with recursive assertions,
-`assert-string-value`, supported XPath `assert` expressions, all-of/any-of/not. XML comparison preserves tree shape,
+`assert-string-value` (whitespace-normalized on both sides, as the official runner does for the XSLT catalog), supported XPath `assert` expressions, all-of/any-of/not. XML comparison preserves tree shape,
 element/fragment text and whitespace, comments, PIs and prefixes unless ignore-prefixes is requested;
 valid document prolog/epilog whitespace is excluded by XML parsing. Serialization
 assertions support XML, HTML, XHTML, text, JSON and adaptive methods plus expected-file encodings;

@@ -388,7 +388,7 @@ def assertion(a, response, base, driver=None):
         if kind == "assert-serialization-error":
             actual = [code for code in actual if code.startswith("SE")]
         ok = any(c in codes or "*" in codes and not c.startswith(("RUST_", "INTERNAL")) for c in actual)
-        detail = "".join(f" ({e['message']})" for e in errors if e["code"].startswith("RUST_"))
+        detail = "".join(f" ({e.get('message', '')})" for e in errors if e["code"].startswith("RUST_"))
         return ok, f"expected error {codes}; got {actual}{detail}"
     if errors:
         e = errors[0]
@@ -467,8 +467,9 @@ def assertion(a, response, base, driver=None):
             actual = string_value(fragment(output))
         except Exception as e:
             return False, f"invalid XML result: {e}"
-    if a.get("normalize-space") in {"true", "1"}:
-        actual, expected = " ".join(re.findall(r"[^ \t\r\n]+", actual)), " ".join(re.findall(r"[^ \t\r\n]+", expected))
+    # The official runner (runner/assert.xsl) normalizes whitespace on both sides for every
+    # assert-string-value in the XSLT catalog, whatever the attribute says.
+    actual, expected = " ".join(re.findall(r"[^ \t\r\n]+", actual)), " ".join(re.findall(r"[^ \t\r\n]+", expected))
     return actual == expected, f"string mismatch: expected {expected!r}, got {actual!r}"
 
 class Driver:

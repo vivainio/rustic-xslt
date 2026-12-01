@@ -876,8 +876,11 @@ fn register_static(n: Node<'_, '_>, b: &mut Binding) -> Result<(), Diagnostic> {
         (None, None) => vec![xpath::Item::String(String::new())],
     };
     if supplied_static && let Some(expr) = constant_expr(&value) {
-        // Dynamic references must see the supplied value, not the declared default.
+        // Dynamic references must see the supplied value, not the declared default, and a
+        // supplied value satisfies `required="yes"`.
         b.value = BindingValue::Select(expr);
+        b.required = false;
+        b.implicit_required = false;
     }
     STATIC_VARIABLES.with(|v| v.borrow_mut().insert(b.name.clone(), value));
     Ok(())

@@ -27,6 +27,19 @@ class BaselineSelection(unittest.TestCase):
         self.assertEqual(request["initialTemplate"], "main")
 
 class Assertions(unittest.TestCase):
+    def test_string_values_are_whitespace_normalized_like_the_official_runner(self):
+        check = node('<assert-string-value>  hello   world </assert-string-value>')
+        response = {"output": "\n  hello world\n", "method": "text"}
+        self.assertTrue(assertion(check, response, Path())[0])
+        self.assertFalse(assertion(node('<assert-string-value>hello there</assert-string-value>'), response, Path())[0])
+
+    def test_unsupported_mismatches_name_the_engine_message(self):
+        check = node('<error code="XTSE0010"/>')
+        response = {"diagnostics": [{"code": "RUST_XSLT_UNSUPPORTED", "message": "no merge"}]}
+        ok, reason = assertion(check, response, Path())
+        self.assertFalse(ok)
+        self.assertIn("(no merge)", reason)
+
     def test_namespace_attributes_compare_without_python_none_ordering(self):
         a = fragment('<r xmlns:p="urn:p" id="a" p:id="b"/>')
         b = fragment('<r p:id="b" id="a" xmlns:p="urn:p"></r>')

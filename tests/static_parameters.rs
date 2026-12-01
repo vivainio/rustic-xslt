@@ -45,3 +45,17 @@ fn supplied_values_do_not_leak_into_later_compilations() {
         "default-default"
     );
 }
+
+#[test]
+fn a_supplied_value_satisfies_a_required_static_parameter() {
+    let source = r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+      <xsl:output method="text"/>
+      <xsl:param name="needed" required="yes" static="yes"/>
+      <xsl:template match="/"><xsl:value-of select="$needed"/></xsl:template>
+    </xsl:stylesheet>"#;
+    let map: BTreeMap<_, _> = [("needed".to_owned(), ParameterValue::from("given"))].into();
+    let sheet = Stylesheet::with_static_parameters(&map, || Stylesheet::compile(source))
+        .unwrap()
+        .unwrap();
+    assert_eq!(sheet.transform("<r/>").unwrap(), "given");
+}
