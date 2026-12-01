@@ -4980,6 +4980,10 @@
     ],
     [
       "current-output-uri",
+      "current-output-uri-001"
+    ],
+    [
+      "current-output-uri",
       "current-output-uri-901"
     ],
     [
@@ -8488,6 +8492,10 @@
     ],
     [
       "format-number",
+      "format-number-022"
+    ],
+    [
+      "format-number",
       "format-number-023"
     ],
     [
@@ -9120,11 +9128,35 @@
     ],
     [
       "import",
+      "import-0201"
+    ],
+    [
+      "import",
       "import-0202"
     ],
     [
       "import",
+      "import-0203"
+    ],
+    [
+      "import",
+      "import-0301"
+    ],
+    [
+      "import",
+      "import-0302"
+    ],
+    [
+      "import",
       "import-0401"
+    ],
+    [
+      "import",
+      "import-0501"
+    ],
+    [
+      "import",
+      "import-0502c"
     ],
     [
       "import",
@@ -9145,6 +9177,14 @@
     [
       "import",
       "import-0803"
+    ],
+    [
+      "import",
+      "import-0901"
+    ],
+    [
+      "import",
+      "import-0902c"
     ],
     [
       "import",
@@ -9337,6 +9377,10 @@
     [
       "iterate",
       "iterate-041"
+    ],
+    [
+      "iterate",
+      "iterate-042"
     ],
     [
       "iterate",
@@ -20004,6 +20048,30 @@
     ],
     [
       "resolve-uri",
+      "resolve-uri-002"
+    ],
+    [
+      "resolve-uri",
+      "resolve-uri-003"
+    ],
+    [
+      "resolve-uri",
+      "resolve-uri-004"
+    ],
+    [
+      "resolve-uri",
+      "resolve-uri-005"
+    ],
+    [
+      "resolve-uri",
+      "resolve-uri-006"
+    ],
+    [
+      "resolve-uri",
+      "resolve-uri-007"
+    ],
+    [
+      "resolve-uri",
       "resolve-uri-008"
     ],
     [
@@ -20429,6 +20497,10 @@
     [
       "result-document",
       "result-document-1005"
+    ],
+    [
+      "result-document",
+      "result-document-1006"
     ],
     [
       "result-document",
