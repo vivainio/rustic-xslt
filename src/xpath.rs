@@ -1827,6 +1827,17 @@ fn temporal_accessor(name: &str) -> Option<(crate::temporal::TemporalType, &str)
 thread_local! {
     static XPATH_ONLY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
+thread_local! {
+    static STATIC_CONTEXT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+/// Parse a static expression (shadow attribute, static variable, `use-when`): functions that
+/// depend on dynamic state are unavailable there (XPST0017).
+pub(crate) fn with_static_context<T>(operation: impl FnOnce() -> T) -> T {
+    let previous = STATIC_CONTEXT.with(|flag| flag.replace(true));
+    let result = operation();
+    STATIC_CONTEXT.with(|flag| flag.set(previous));
+    result
+}
 pub(crate) fn xpath_only_profile() -> bool {
     XPATH_ONLY.with(std::cell::Cell::get)
 }
@@ -1854,6 +1865,7 @@ fn xslt_function(name: &str) -> bool {
             | "document"
             | "system-property"
             | "available-system-properties"
+            | "current-output-uri"
             | "element-available"
             | "function-available"
             | "type-available"
@@ -1864,6 +1876,9 @@ fn xslt_function(name: &str) -> bool {
 }
 fn function_arity(name: &str) -> Option<(usize, usize)> {
     if xpath_only_profile() && xslt_function(name) {
+        return None;
+    }
+    if name == "current-output-uri" && STATIC_CONTEXT.with(std::cell::Cell::get) {
         return None;
     }
     Some(match name {
@@ -1924,6 +1939,7 @@ fn function_arity(name: &str) -> Option<(usize, usize)> {
         "parse-json" | "json-to-xml" | "xml-to-json" => (1, 2),
         "copy-of" | "snapshot" => (0, 1),
         "serialize" => (1, 2),
+        "current-output-uri" => (0, 0),
         "parse-xml" => (1, 1),
         "random-number-generator" => (0, 1),
         "\0random-next" => (1, 1),
@@ -5060,6 +5076,10 @@ fn function<'a>(
         crate::random_fn::NEXT => return crate::random_fn::next(&args[0]),
         crate::random_fn::PERMUTE => return crate::random_fn::permute(&args[0], &args[1]),
         _ => {}
+    }
+    if name == "current-output-uri" {
+        // There is no base output URI for the principal result.
+        return Ok(vec![]);
     }
     if name == "serialize" {
         let text = crate::serialize_fn::serialize(&args[0], args.get(1))?;

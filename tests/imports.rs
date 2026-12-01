@@ -60,8 +60,6 @@ fn same_precedence_conflicts_and_misplaced_imports_are_errors() {
     assert_eq!(run(conflict, "<r/>").unwrap_err().code, "XTSE0630");
     let late = r#"<xsl:template match="/"/><xsl:import href="base.xsl"/>"#;
     assert_eq!(run(late, "<r/>").unwrap_err().code, "XTSE0200");
-    let nested = r#"<xsl:include href="late.xsl"/>"#;
-    assert!(run(nested, "<r/>").is_err());
     assert!(
         Stylesheet::compile(&format!(
             r#"<xsl:stylesheet {HEAD}><xsl:import href="base.xsl"/></xsl:stylesheet>"#
@@ -72,4 +70,13 @@ fn same_precedence_conflicts_and_misplaced_imports_are_errors() {
     assert!(run(apply, "<r/>").is_ok());
     let unknown = r#"<xsl:import href="missing.xsl"/>"#;
     assert_eq!(run(unknown, "<r/>").unwrap_err().code, "XTSE0165");
+}
+
+#[test]
+fn imports_inside_included_modules_rank_below_the_including_module() {
+    // late.xsl imports other.xsl; the include makes that import part of the main module.
+    let nested = r#"<xsl:include href="late.xsl"/><xsl:output method="text"/>"#;
+    assert_eq!(run(nested, "<r><b/></r>").unwrap(), "other b");
+    let overridden = r#"<xsl:include href="late.xsl"/><xsl:output method="text"/><xsl:template match="b">main b</xsl:template>"#;
+    assert_eq!(run(overridden, "<r><b/></r>").unwrap(), "main b");
 }

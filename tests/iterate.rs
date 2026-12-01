@@ -37,3 +37,29 @@ fn unchanged_parameters_carry_over_and_errors_are_reported() {
     assert!(run(required, SOURCE).is_err());
     assert!(run(r#"<xsl:next-iteration/>"#, SOURCE).is_err());
 }
+
+#[test]
+fn iterate_parameters_and_next_iteration_arguments_may_use_a_body() {
+    let source = r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:xs="http://www.w3.org/2001/XMLSchema"><xsl:output method="text"/>
+        <xsl:template match="/">
+          <xsl:iterate select="1 to 4">
+            <xsl:param name="total" as="xs:integer"><xsl:sequence select="10"/></xsl:param>
+            <xsl:param name="seen" as="xs:integer*"/>
+            <xsl:on-completion><xsl:value-of select="$total, count($seen)" separator="/"/></xsl:on-completion>
+            <xsl:next-iteration>
+              <xsl:with-param name="total" as="xs:integer"><xsl:sequence select="$total + ."/></xsl:with-param>
+              <xsl:with-param name="seen" as="xs:integer*">
+                <xsl:sequence select="$seen"/>
+                <xsl:if test=". mod 2 = 0"><xsl:sequence select="."/></xsl:if>
+              </xsl:with-param>
+            </xsl:next-iteration>
+          </xsl:iterate>
+        </xsl:template></xsl:stylesheet>"#;
+    assert_eq!(
+        rust_xslt::Stylesheet::compile(source)
+            .unwrap()
+            .transform("<r/>")
+            .unwrap(),
+        "20/2"
+    );
+}

@@ -908,7 +908,7 @@ thread_local! {
 }
 /// Evaluate a static (compile-time) expression such as a `use-when` condition.
 fn static_value(n: Node<'_, '_>, source: &str) -> Result<xpath::Value<'static>, Diagnostic> {
-    static_eval(n, &expr(n, source)?)
+    static_eval(n, &xpath::with_static_context(|| expr(n, source))?)
 }
 fn static_eval(n: Node<'_, '_>, parsed: &Expr) -> Result<xpath::Value<'static>, Diagnostic> {
     let variables = STATIC_VARIABLES.with(|v| v.borrow().clone());
@@ -957,7 +957,7 @@ fn expand_shadow_attributes(source: &str) -> Result<std::borrow::Cow<'_, str>, D
                     continue;
                 }
                 let mut value = String::new();
-                for part in avt(element, attribute.value())? {
+                for part in xpath::with_static_context(|| avt(element, attribute.value()))? {
                     let result = static_eval(element, &part)?;
                     let text = crate::string_functions::string(&result, false, false)?;
                     value.push_str(&text);
@@ -1204,6 +1204,38 @@ fn content(n: Node<'_, '_>, depth: usize) -> Result<Content, Diagnostic> {
             ),
         )?;
         Ok(Content::Body(body(n, depth, false)?, separator))
+    }
+}
+thread_local! {
+    static HOISTED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+/// `xsl:iterate` parameters and `xsl:next-iteration` arguments may be given as a sequence
+/// constructor. Evaluate each such body into a hidden local variable ahead of the instruction and
+/// let the parameter select that variable, so the runtime only ever evaluates `select`.
+fn hoist_body_bindings(params: &mut [Binding], out: &mut Vec<Instruction>) {
+    for param in params.iter_mut() {
+        if matches!(param.value, BindingValue::Select(_)) {
+            continue;
+        }
+        let id = HOISTED.with(|next| {
+            let id = next.get();
+            next.set(id + 1);
+            id
+        });
+        let name = format!("\0hoisted-{id}");
+        let value = std::mem::replace(
+            &mut param.value,
+            BindingValue::Select(Expr::Variable(name.clone())),
+        );
+        out.push(Instruction::Bind(Binding {
+            name,
+            value,
+            parameter: false,
+            required: false,
+            implicit_required: false,
+            tunnel: false,
+            ty: param.ty.clone(),
+        }));
     }
 }
 fn with_params(
@@ -2327,12 +2359,6 @@ fn body(
                                             "iterate parameters cannot be required or tunnel",
                                         ));
                                     }
-                                    if !matches!(b.value, BindingValue::Select(_)) {
-                                        return Err(error(
-                                            c,
-                                            "iterate parameters need a select attribute",
-                                        ));
-                                    }
                                     if params.iter().any(|p: &Binding| p.name == b.name) {
                                         return Err(static_error(
                                             c,
@@ -2355,6 +2381,7 @@ fn body(
                                 _ => {}
                             }
                         }
+                        hoist_body_bindings(&mut params, &mut out);
                         out.push(Instruction::Iterate {
                             select: expr(n, required(n, "select")?)?,
                             params,
@@ -2364,16 +2391,8 @@ fn body(
                     }
                     "next-iteration" => {
                         attrs(n, &[])?;
-                        let params = with_params(n, depth, false)?;
-                        if params
-                            .iter()
-                            .any(|p| !matches!(p.value, BindingValue::Select(_)))
-                        {
-                            return Err(error(
-                                n,
-                                "next-iteration parameters need a select attribute",
-                            ));
-                        }
+                        let mut params = with_params(n, depth, false)?;
+                        hoist_body_bindings(&mut params, &mut out);
                         out.push(Instruction::NextIteration(params));
                     }
                     "break" => {
@@ -3226,6 +3245,68 @@ struct Declarations<'a> {
 }
 type CharacterMap = (Vec<String>, Vec<(char, String)>);
 type Resolver<'a> = &'a dyn Fn(&str) -> Result<String, Diagnostic>;
+/// Process the `xsl:import` declarations of a module, and of the modules it includes, in document
+/// order. Each imported module is compiled with a precedence below the importing module.
+fn imports_of(
+    root: Node<'_, '_>,
+    state: &mut Declarations<'_>,
+    resolver: Option<Resolver<'_>>,
+    depth: usize,
+) -> Result<(), Diagnostic> {
+    for n in root.children() {
+        if !(n.is_element()
+            && n.tag_name().namespace() == Some(XSL)
+            && matches!(n.tag_name().name(), "import" | "include"))
+            || use_when_excludes(n)?
+        {
+            continue;
+        }
+        let including = n.tag_name().name() == "include";
+        attrs(n, &["href"])?;
+        empty(n)?;
+        let href = required(n, "href")?;
+        let Some(resolver) = resolver else {
+            if including {
+                // The include arm reports a missing resolver itself.
+                continue;
+            }
+            return Err(error(n, "xsl:import needs a resource resolver"));
+        };
+        if depth >= 32 {
+            if including {
+                continue;
+            }
+            return Err(static_error(n, "XTSE0210", "stylesheet import is too deep"));
+        }
+        let module_uri =
+            crate::uri_resolution::resolve(href, stylesheet_base_uri(n).as_deref()).ok();
+        let text = resolver(module_uri.as_deref().unwrap_or(href))?;
+        let text = expand_shadow_attributes(&text)?.into_owned();
+        let doc = crate::parse(&text, "compile")?;
+        let module_root = doc.root_element();
+        let _module = enter_module(
+            Some(module_uri.as_deref().unwrap_or(href)),
+            n,
+            if including { "XTSE0180" } else { "XTSE0210" },
+        )?;
+        if including {
+            with_module_base(module_uri, || {
+                imports_of(module_root, state, Some(resolver), depth + 1)
+            })?;
+        } else {
+            if let Some(uri) = &module_uri {
+                state
+                    .sheet
+                    .stylesheet_sources
+                    .insert(uri.clone(), text.clone());
+            }
+            with_module_base(module_uri, || {
+                declarations(module_root, state, Some(resolver), depth + 1, None)
+            })?;
+        }
+    }
+    Ok(())
+}
 fn declarations(
     root: Node<'_, '_>,
     state: &mut Declarations<'_>,
@@ -3246,6 +3327,11 @@ fn declarations(
             .push(simplified_template(root, precedence)?);
         return Ok(());
     }
+    // Imported modules rank below this module and earlier imports rank below later ones. Imports
+    // of included modules belong to the including module, so they are handled here too.
+    if inherited.is_none() {
+        imports_of(root, state, resolver, depth)?;
+    }
     let Declarations {
         sheet,
         output_properties,
@@ -3259,64 +3345,6 @@ fn declarations(
         global_precedence,
         function_precedence,
     } = state;
-    // Imported modules rank below this module and earlier imports rank below later ones.
-    for n in root.children() {
-        if !(n.is_element()
-            && n.tag_name().namespace() == Some(XSL)
-            && n.tag_name().name() == "import")
-        {
-            continue;
-        }
-        if inherited.is_some() {
-            return Err(error(
-                n,
-                "xsl:import inside an included module is not supported",
-            ));
-        }
-        attrs(n, &["href"])?;
-        empty(n)?;
-        let href = required(n, "href")?;
-        let Some(resolver) = resolver else {
-            return Err(error(n, "xsl:import needs a resource resolver"));
-        };
-        if depth >= 32 {
-            return Err(static_error(n, "XTSE0210", "stylesheet import is too deep"));
-        }
-        let module_uri =
-            crate::uri_resolution::resolve(href, stylesheet_base_uri(n).as_deref()).ok();
-        let imported = resolver(module_uri.as_deref().unwrap_or(href))?;
-        let imported = expand_shadow_attributes(&imported)?.into_owned();
-        let doc = crate::parse(&imported, "compile")?;
-        let imported_root = doc.root_element();
-        if let Some(uri) = &module_uri {
-            sheet
-                .stylesheet_sources
-                .insert(uri.clone(), imported.clone());
-        }
-
-        let _module = enter_module(Some(module_uri.as_deref().unwrap_or(href)), n, "XTSE0210")?;
-        with_module_base(module_uri, || {
-            declarations(
-                imported_root,
-                &mut Declarations {
-                    sheet,
-                    output_properties,
-                    mode_declarations,
-                    functions,
-                    keys,
-                    attribute_sets,
-                    character_maps,
-                    decimal_formats,
-                    counter,
-                    global_precedence,
-                    function_precedence,
-                },
-                Some(resolver),
-                depth + 1,
-                None,
-            )
-        })?;
-    }
     let precedence = inherited.unwrap_or_else(|| {
         let own = **counter;
         **counter += 1;

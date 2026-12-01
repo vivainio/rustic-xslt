@@ -17,6 +17,8 @@ pub(crate) enum Kind {
     Text,
     Comment,
     Pi,
+    /// `processing-instruction(target)`.
+    NamedPi(String),
     NamespaceNode,
     String,
     DerivedString(crate::string_type::StringType),
@@ -159,6 +161,23 @@ impl SequenceType {
                     min: 0,
                     max: 0,
                 });
+            }
+            name if name.starts_with("processing-instruction(") && name.ends_with(')') => {
+                // The target is an NCName or a string literal.
+                let target = name["processing-instruction(".len()..name.len() - 1].trim();
+                let target = target
+                    .strip_prefix('\'')
+                    .and_then(|t| t.strip_suffix('\''))
+                    .or_else(|| target.strip_prefix('"').and_then(|t| t.strip_suffix('"')))
+                    .unwrap_or(target);
+                if !crate::qname::xml_ncname(target) {
+                    return Err(Diagnostic::new(
+                        "XPST0003",
+                        "invalid processing-instruction target",
+                        "compile",
+                    ));
+                }
+                Kind::NamedPi(target.to_owned())
             }
             name if name.starts_with("map(") && name.ends_with(')') => {
                 // map(*) or map(KeyType, ValueType)
@@ -313,6 +332,9 @@ impl SequenceType {
             (Kind::Text, Item::Node(n)) => n.is_text(),
             (Kind::Comment, Item::Node(n)) => n.is_comment(),
             (Kind::Pi, Item::Node(n)) => n.is_pi(),
+            (Kind::NamedPi(target), Item::Node(n)) => {
+                n.is_pi() && n.raw.pi().is_some_and(|pi| pi.target == target)
+            }
             (Kind::NamespaceNode, Item::Node(n)) => n.is_namespace(),
             (Kind::DerivedString(target), Item::DerivedString(actual, _)) => {
                 actual.subtype_of(*target)
