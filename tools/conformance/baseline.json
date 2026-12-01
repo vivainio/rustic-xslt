@@ -235,6 +235,70 @@
   ],
   "passing_cases": [
     [
+      "accept",
+      "accept-001"
+    ],
+    [
+      "accept",
+      "accept-001a"
+    ],
+    [
+      "accept",
+      "accept-002"
+    ],
+    [
+      "accept",
+      "accept-005"
+    ],
+    [
+      "accept",
+      "accept-007a"
+    ],
+    [
+      "accept",
+      "accept-008"
+    ],
+    [
+      "accept",
+      "accept-009"
+    ],
+    [
+      "accept",
+      "accept-010"
+    ],
+    [
+      "accept",
+      "accept-021"
+    ],
+    [
+      "accept",
+      "accept-022"
+    ],
+    [
+      "accept",
+      "accept-040"
+    ],
+    [
+      "accept",
+      "accept-041a"
+    ],
+    [
+      "accept",
+      "accept-044"
+    ],
+    [
+      "accept",
+      "accept-045a"
+    ],
+    [
+      "accept",
+      "accept-046"
+    ],
+    [
+      "accept",
+      "accept-047a"
+    ],
+    [
       "accessor",
       "accessor-001"
     ],
@@ -412,6 +476,86 @@
     ],
     [
       "accumulator",
+      "accumulator-001"
+    ],
+    [
+      "accumulator",
+      "accumulator-003"
+    ],
+    [
+      "accumulator",
+      "accumulator-005"
+    ],
+    [
+      "accumulator",
+      "accumulator-007"
+    ],
+    [
+      "accumulator",
+      "accumulator-010"
+    ],
+    [
+      "accumulator",
+      "accumulator-012"
+    ],
+    [
+      "accumulator",
+      "accumulator-014"
+    ],
+    [
+      "accumulator",
+      "accumulator-016"
+    ],
+    [
+      "accumulator",
+      "accumulator-017"
+    ],
+    [
+      "accumulator",
+      "accumulator-020"
+    ],
+    [
+      "accumulator",
+      "accumulator-021"
+    ],
+    [
+      "accumulator",
+      "accumulator-023"
+    ],
+    [
+      "accumulator",
+      "accumulator-024"
+    ],
+    [
+      "accumulator",
+      "accumulator-025"
+    ],
+    [
+      "accumulator",
+      "accumulator-026"
+    ],
+    [
+      "accumulator",
+      "accumulator-037"
+    ],
+    [
+      "accumulator",
+      "accumulator-039"
+    ],
+    [
+      "accumulator",
+      "accumulator-040"
+    ],
+    [
+      "accumulator",
+      "accumulator-041"
+    ],
+    [
+      "accumulator",
+      "accumulator-042"
+    ],
+    [
+      "accumulator",
       "accumulator-050"
     ],
     [
@@ -421,6 +565,14 @@
     [
       "accumulator",
       "accumulator-052b"
+    ],
+    [
+      "accumulator",
+      "accumulator-056"
+    ],
+    [
+      "accumulator",
+      "accumulator-057"
     ],
     [
       "accumulator",
@@ -677,6 +829,10 @@
     [
       "apply-templates",
       "conflict-resolution-1201"
+    ],
+    [
+      "apply-templates",
+      "conflict-resolution-1204"
     ],
     [
       "apply-templates",
@@ -2492,6 +2648,10 @@
     ],
     [
       "backwards",
+      "backwards-013"
+    ],
+    [
+      "backwards",
       "backwards-017"
     ],
     [
@@ -2569,6 +2729,14 @@
     [
       "backwards",
       "backwards-038"
+    ],
+    [
+      "backwards",
+      "backwards-039"
+    ],
+    [
+      "backwards",
+      "backwards-043"
     ],
     [
       "backwards",
@@ -3168,6 +3336,10 @@
     ],
     [
       "bug",
+      "bug-0601"
+    ],
+    [
+      "bug",
       "bug-0701"
     ],
     [
@@ -3545,6 +3717,18 @@
     [
       "call-template",
       "call-template-1701"
+    ],
+    [
+      "call-template",
+      "call-template-1801"
+    ],
+    [
+      "call-template",
+      "call-template-1802"
+    ],
+    [
+      "call-template",
+      "call-template-1803"
     ],
     [
       "call-template",
@@ -5507,6 +5691,22 @@
       "date-095w"
     ],
     [
+      "declared-modes",
+      "declared-modes-009"
+    ],
+    [
+      "declared-modes",
+      "declared-modes-010"
+    ],
+    [
+      "declared-modes",
+      "declared-modes-011"
+    ],
+    [
+      "declared-modes",
+      "declared-modes-012"
+    ],
+    [
       "deep-equal",
       "deep-equal-001"
     ],
@@ -5684,6 +5884,14 @@
     ],
     [
       "document",
+      "document-1003"
+    ],
+    [
+      "document",
+      "document-1004"
+    ],
+    [
+      "document",
       "document-1101"
     ],
     [
@@ -5717,6 +5925,10 @@
     [
       "document",
       "document-1601"
+    ],
+    [
+      "document",
+      "document-1901"
     ],
     [
       "document",
@@ -6940,6 +7152,10 @@
     ],
     [
       "error",
+      "error-3000a"
+    ],
+    [
+      "error",
       "error-3090a"
     ],
     [
@@ -7049,6 +7265,10 @@
     [
       "error",
       "error-3368a"
+    ],
+    [
+      "error",
+      "error-3370a"
     ],
     [
       "error",
@@ -7633,6 +7853,42 @@
     [
       "expand-text",
       "cvt-048"
+    ],
+    [
+      "expand-text",
+      "cvt-049"
+    ],
+    [
+      "expose",
+      "expose-001"
+    ],
+    [
+      "expose",
+      "expose-001a"
+    ],
+    [
+      "expose",
+      "expose-001b"
+    ],
+    [
+      "expose",
+      "expose-001c"
+    ],
+    [
+      "expose",
+      "expose-002"
+    ],
+    [
+      "expose",
+      "expose-004"
+    ],
+    [
+      "expose",
+      "expose-008"
+    ],
+    [
+      "expose",
+      "expose-009"
     ],
     [
       "expression",
@@ -9183,12 +9439,24 @@
       "function-lookup-003"
     ],
     [
+      "function-lookup",
+      "function-lookup-006"
+    ],
+    [
+      "function-lookup",
+      "function-lookup-007"
+    ],
+    [
       "higher-order-functions",
       "higher-order-functions-001"
     ],
     [
       "higher-order-functions",
       "higher-order-functions-002"
+    ],
+    [
+      "higher-order-functions",
+      "higher-order-functions-003"
     ],
     [
       "higher-order-functions",
@@ -9432,6 +9700,14 @@
     ],
     [
       "import",
+      "import-2201"
+    ],
+    [
+      "import",
+      "import-2202"
+    ],
+    [
+      "import",
       "import-2401"
     ],
     [
@@ -9448,7 +9724,47 @@
     ],
     [
       "include",
+      "include-0104"
+    ],
+    [
+      "include",
+      "include-0105"
+    ],
+    [
+      "include",
       "include-0201"
+    ],
+    [
+      "include",
+      "include-0202"
+    ],
+    [
+      "include",
+      "include-0301"
+    ],
+    [
+      "include",
+      "include-0401"
+    ],
+    [
+      "include",
+      "include-0501"
+    ],
+    [
+      "include",
+      "include-0601"
+    ],
+    [
+      "include",
+      "include-0701"
+    ],
+    [
+      "include",
+      "include-0702c"
+    ],
+    [
+      "include",
+      "include-0801"
     ],
     [
       "initial-mode",
@@ -9873,6 +10189,10 @@
     [
       "key",
       "key-019"
+    ],
+    [
+      "key",
+      "key-020"
     ],
     [
       "key",
@@ -10933,6 +11253,10 @@
     [
       "match",
       "match-132"
+    ],
+    [
+      "match",
+      "match-133"
     ],
     [
       "match",
@@ -12304,11 +12628,67 @@
     ],
     [
       "mode",
+      "mode-1616"
+    ],
+    [
+      "mode",
+      "mode-1617"
+    ],
+    [
+      "mode",
       "mode-1618"
     ],
     [
       "mode",
       "mode-1619"
+    ],
+    [
+      "mode",
+      "mode-1701"
+    ],
+    [
+      "mode",
+      "mode-1701a"
+    ],
+    [
+      "mode",
+      "mode-1702a"
+    ],
+    [
+      "mode",
+      "mode-1705"
+    ],
+    [
+      "mode",
+      "mode-1705a"
+    ],
+    [
+      "mode",
+      "mode-1707"
+    ],
+    [
+      "mode",
+      "mode-1708"
+    ],
+    [
+      "mode",
+      "mode-1709"
+    ],
+    [
+      "mode",
+      "mode-1710"
+    ],
+    [
+      "mode",
+      "mode-1711"
+    ],
+    [
+      "mode",
+      "mode-1712"
+    ],
+    [
+      "mode",
+      "mode-1713"
     ],
     [
       "mode",
@@ -12900,6 +13280,10 @@
     ],
     [
       "namespace",
+      "namespace-3502"
+    ],
+    [
+      "namespace",
       "namespace-3503"
     ],
     [
@@ -13092,6 +13476,10 @@
     ],
     [
       "namespace-alias",
+      "namespace-alias-1002"
+    ],
+    [
+      "namespace-alias",
       "namespace-alias-1003"
     ],
     [
@@ -13105,6 +13493,10 @@
     [
       "namespace-alias",
       "namespace-alias-1006"
+    ],
+    [
+      "namespace-alias",
+      "namespace-alias-1902"
     ],
     [
       "namespace-alias",
@@ -13125,6 +13517,18 @@
     [
       "namespace-alias",
       "namespace-alias-1910"
+    ],
+    [
+      "namespace-alias",
+      "namespace-alias-2620"
+    ],
+    [
+      "namespace-alias",
+      "namespace-alias-3602"
+    ],
+    [
+      "namespace-alias",
+      "namespace-alias-4201"
     ],
     [
       "namespace-alias",
@@ -13152,6 +13556,22 @@
     ],
     [
       "next-match",
+      "next-match-004"
+    ],
+    [
+      "next-match",
+      "next-match-005"
+    ],
+    [
+      "next-match",
+      "next-match-006"
+    ],
+    [
+      "next-match",
+      "next-match-007"
+    ],
+    [
+      "next-match",
       "next-match-009"
     ],
     [
@@ -13172,7 +13592,19 @@
     ],
     [
       "next-match",
+      "next-match-016"
+    ],
+    [
+      "next-match",
+      "next-match-017"
+    ],
+    [
+      "next-match",
       "next-match-018"
+    ],
+    [
+      "next-match",
+      "next-match-019"
     ],
     [
       "next-match",
@@ -13232,11 +13664,23 @@
     ],
     [
       "next-match",
+      "next-match-036"
+    ],
+    [
+      "next-match",
+      "next-match-037"
+    ],
+    [
+      "next-match",
       "next-match-038"
     ],
     [
       "next-match",
       "next-match-039"
+    ],
+    [
+      "next-match",
+      "next-match-040"
     ],
     [
       "node",
@@ -14700,6 +15144,10 @@
     ],
     [
       "output",
+      "output-0175"
+    ],
+    [
+      "output",
       "output-0184"
     ],
     [
@@ -14741,6 +15189,10 @@
     [
       "output",
       "output-0203"
+    ],
+    [
+      "output",
+      "output-0204"
     ],
     [
       "output",
@@ -14848,6 +15300,10 @@
     ],
     [
       "output",
+      "output-0308"
+    ],
+    [
+      "output",
       "output-0309"
     ],
     [
@@ -14873,6 +15329,362 @@
     [
       "output",
       "output-0724"
+    ],
+    [
+      "override",
+      "override-f-001"
+    ],
+    [
+      "override",
+      "override-f-002"
+    ],
+    [
+      "override",
+      "override-f-007"
+    ],
+    [
+      "override",
+      "override-f-008"
+    ],
+    [
+      "override",
+      "override-f-009"
+    ],
+    [
+      "override",
+      "override-f-010"
+    ],
+    [
+      "override",
+      "override-f-011"
+    ],
+    [
+      "override",
+      "override-f-012"
+    ],
+    [
+      "override",
+      "override-f-013"
+    ],
+    [
+      "override",
+      "override-f-014"
+    ],
+    [
+      "override",
+      "override-f-015"
+    ],
+    [
+      "override",
+      "override-f-019"
+    ],
+    [
+      "override",
+      "override-f-020"
+    ],
+    [
+      "override",
+      "override-f-026"
+    ],
+    [
+      "override",
+      "override-f-027"
+    ],
+    [
+      "override",
+      "override-f-028"
+    ],
+    [
+      "override",
+      "override-f-032"
+    ],
+    [
+      "override",
+      "override-f-033"
+    ],
+    [
+      "override",
+      "override-f-034"
+    ],
+    [
+      "override",
+      "override-f-035"
+    ],
+    [
+      "override",
+      "override-m-001"
+    ],
+    [
+      "override",
+      "override-m-005"
+    ],
+    [
+      "override",
+      "override-m-006"
+    ],
+    [
+      "override",
+      "override-m-007"
+    ],
+    [
+      "override",
+      "override-m-008"
+    ],
+    [
+      "override",
+      "override-m-009"
+    ],
+    [
+      "override",
+      "override-m-010"
+    ],
+    [
+      "override",
+      "override-m-012"
+    ],
+    [
+      "override",
+      "override-m-014"
+    ],
+    [
+      "override",
+      "override-m-015"
+    ],
+    [
+      "override",
+      "override-m-016"
+    ],
+    [
+      "override",
+      "override-m-019"
+    ],
+    [
+      "override",
+      "override-m-020"
+    ],
+    [
+      "override",
+      "override-m-021"
+    ],
+    [
+      "override",
+      "override-t-001"
+    ],
+    [
+      "override",
+      "override-t-002"
+    ],
+    [
+      "override",
+      "override-t-003b"
+    ],
+    [
+      "override",
+      "override-t-011"
+    ],
+    [
+      "override",
+      "override-t-014"
+    ],
+    [
+      "override",
+      "override-v-001"
+    ],
+    [
+      "override",
+      "override-v-002"
+    ],
+    [
+      "override",
+      "override-v-004"
+    ],
+    [
+      "override",
+      "override-v-013"
+    ],
+    [
+      "override",
+      "override-v-014"
+    ],
+    [
+      "override",
+      "override-v-015"
+    ],
+    [
+      "package",
+      "package-001"
+    ],
+    [
+      "package",
+      "package-001a"
+    ],
+    [
+      "package",
+      "package-001b"
+    ],
+    [
+      "package",
+      "package-002"
+    ],
+    [
+      "package",
+      "package-003"
+    ],
+    [
+      "package",
+      "package-004"
+    ],
+    [
+      "package",
+      "package-005"
+    ],
+    [
+      "package",
+      "package-008"
+    ],
+    [
+      "package",
+      "package-009"
+    ],
+    [
+      "package",
+      "package-010"
+    ],
+    [
+      "package",
+      "package-011"
+    ],
+    [
+      "package",
+      "package-014"
+    ],
+    [
+      "package",
+      "package-016"
+    ],
+    [
+      "package",
+      "package-016a"
+    ],
+    [
+      "package",
+      "package-016b"
+    ],
+    [
+      "package",
+      "package-016c"
+    ],
+    [
+      "package",
+      "package-017"
+    ],
+    [
+      "package",
+      "package-018"
+    ],
+    [
+      "package",
+      "package-019"
+    ],
+    [
+      "package",
+      "package-020"
+    ],
+    [
+      "package",
+      "package-021"
+    ],
+    [
+      "package",
+      "package-022"
+    ],
+    [
+      "package",
+      "package-100"
+    ],
+    [
+      "package",
+      "package-200"
+    ],
+    [
+      "package",
+      "package-906"
+    ],
+    [
+      "package",
+      "package-907"
+    ],
+    [
+      "package",
+      "package-909"
+    ],
+    [
+      "package",
+      "package-911"
+    ],
+    [
+      "package-version",
+      "package-version-001"
+    ],
+    [
+      "package-version",
+      "package-version-002"
+    ],
+    [
+      "package-version",
+      "package-version-003"
+    ],
+    [
+      "package-version",
+      "package-version-004"
+    ],
+    [
+      "package-version",
+      "package-version-005"
+    ],
+    [
+      "package-version",
+      "package-version-012"
+    ],
+    [
+      "package-version",
+      "package-version-013"
+    ],
+    [
+      "package-version",
+      "package-version-015"
+    ],
+    [
+      "package-version",
+      "package-version-016"
+    ],
+    [
+      "package-version",
+      "package-version-017"
+    ],
+    [
+      "package-version",
+      "package-version-018"
+    ],
+    [
+      "package-version",
+      "package-version-019"
+    ],
+    [
+      "package-version",
+      "package-version-101"
+    ],
+    [
+      "package-version",
+      "package-version-102"
+    ],
+    [
+      "package-version",
+      "package-version-103"
+    ],
+    [
+      "package-version",
+      "package-version-104"
     ],
     [
       "param",
@@ -20484,6 +21296,10 @@
     ],
     [
       "result-document",
+      "result-document-0239"
+    ],
+    [
+      "result-document",
       "result-document-0240"
     ],
     [
@@ -22372,6 +23188,10 @@
     ],
     [
       "static",
+      "static-026"
+    ],
+    [
+      "static",
       "static-031"
     ],
     [
@@ -23687,6 +24507,54 @@
       "unparsed-text-lines-005"
     ],
     [
+      "use-package",
+      "use-package-001"
+    ],
+    [
+      "use-package",
+      "use-package-002"
+    ],
+    [
+      "use-package",
+      "use-package-004"
+    ],
+    [
+      "use-package",
+      "use-package-005"
+    ],
+    [
+      "use-package",
+      "use-package-107"
+    ],
+    [
+      "use-package",
+      "use-package-108"
+    ],
+    [
+      "use-package",
+      "use-package-160"
+    ],
+    [
+      "use-package",
+      "use-package-161"
+    ],
+    [
+      "use-package",
+      "use-package-174"
+    ],
+    [
+      "use-package",
+      "use-package-201"
+    ],
+    [
+      "use-package",
+      "use-package-207"
+    ],
+    [
+      "use-package",
+      "use-package-296"
+    ],
+    [
       "use-when",
       "use-when-0101"
     ],
@@ -23737,6 +24605,18 @@
     [
       "use-when",
       "use-when-0113"
+    ],
+    [
+      "use-when",
+      "use-when-0114"
+    ],
+    [
+      "use-when",
+      "use-when-0115"
+    ],
+    [
+      "use-when",
+      "use-when-0117"
     ],
     [
       "use-when",
@@ -23880,11 +24760,35 @@
     ],
     [
       "use-when",
+      "use-when-0217"
+    ],
+    [
+      "use-when",
+      "use-when-0218"
+    ],
+    [
+      "use-when",
+      "use-when-0219"
+    ],
+    [
+      "use-when",
+      "use-when-0220"
+    ],
+    [
+      "use-when",
       "use-when-0221"
     ],
     [
       "use-when",
       "use-when-0222"
+    ],
+    [
+      "use-when",
+      "use-when-0223"
+    ],
+    [
+      "use-when",
+      "use-when-0224"
     ],
     [
       "use-when",
@@ -24124,6 +25028,10 @@
     ],
     [
       "variable",
+      "variable-1003"
+    ],
+    [
+      "variable",
       "variable-1004"
     ],
     [
@@ -24208,6 +25116,26 @@
     ],
     [
       "variable",
+      "variable-1901"
+    ],
+    [
+      "variable",
+      "variable-1902"
+    ],
+    [
+      "variable",
+      "variable-1903"
+    ],
+    [
+      "variable",
+      "variable-1904"
+    ],
+    [
+      "variable",
+      "variable-1905"
+    ],
+    [
+      "variable",
       "variable-2001"
     ],
     [
@@ -24269,6 +25197,10 @@
     [
       "variable",
       "variable-3001"
+    ],
+    [
+      "variable",
+      "variable-3101"
     ],
     [
       "variable",
@@ -24345,6 +25277,14 @@
     [
       "variable",
       "variable-4602"
+    ],
+    [
+      "variable",
+      "variable-4701"
+    ],
+    [
+      "variable",
+      "variable-4702"
     ],
     [
       "variable",
@@ -24485,6 +25425,10 @@
     [
       "whitespace",
       "whitespace-001"
+    ],
+    [
+      "whitespace",
+      "whitespace-002"
     ],
     [
       "whitespace",
