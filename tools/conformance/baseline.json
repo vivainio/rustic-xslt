@@ -723,6 +723,174 @@
       "arrays-306"
     ],
     [
+      "arrays",
+      "square-array-002"
+    ],
+    [
+      "arrays",
+      "square-array-010"
+    ],
+    [
+      "arrays",
+      "square-array-012"
+    ],
+    [
+      "arrays",
+      "square-array-013"
+    ],
+    [
+      "arrays",
+      "square-array-014"
+    ],
+    [
+      "arrays",
+      "square-array-015"
+    ],
+    [
+      "arrays",
+      "square-array-016"
+    ],
+    [
+      "arrays",
+      "square-array-017"
+    ],
+    [
+      "arrays",
+      "square-array-018"
+    ],
+    [
+      "arrays",
+      "square-array-019"
+    ],
+    [
+      "arrays",
+      "square-array-020"
+    ],
+    [
+      "arrays",
+      "square-array-021"
+    ],
+    [
+      "arrays",
+      "square-array-022"
+    ],
+    [
+      "arrays",
+      "square-array-023"
+    ],
+    [
+      "arrays",
+      "square-array-030"
+    ],
+    [
+      "arrays",
+      "square-array-031"
+    ],
+    [
+      "arrays",
+      "square-array-040"
+    ],
+    [
+      "arrays",
+      "square-array-041"
+    ],
+    [
+      "arrays",
+      "square-array-042"
+    ],
+    [
+      "arrays",
+      "square-array-043"
+    ],
+    [
+      "arrays",
+      "square-array-102"
+    ],
+    [
+      "arrays",
+      "square-array-110"
+    ],
+    [
+      "arrays",
+      "square-array-112"
+    ],
+    [
+      "arrays",
+      "square-array-113"
+    ],
+    [
+      "arrays",
+      "square-array-114"
+    ],
+    [
+      "arrays",
+      "square-array-115"
+    ],
+    [
+      "arrays",
+      "square-array-116"
+    ],
+    [
+      "arrays",
+      "square-array-117"
+    ],
+    [
+      "arrays",
+      "square-array-118"
+    ],
+    [
+      "arrays",
+      "square-array-120"
+    ],
+    [
+      "arrays",
+      "square-array-121"
+    ],
+    [
+      "arrays",
+      "square-array-122"
+    ],
+    [
+      "arrays",
+      "square-array-123"
+    ],
+    [
+      "arrays",
+      "square-array-130"
+    ],
+    [
+      "arrays",
+      "square-array-131"
+    ],
+    [
+      "arrays",
+      "square-array-132"
+    ],
+    [
+      "arrays",
+      "square-array-133"
+    ],
+    [
+      "arrays",
+      "square-array-134"
+    ],
+    [
+      "arrays",
+      "square-array-140"
+    ],
+    [
+      "arrays",
+      "square-array-141"
+    ],
+    [
+      "arrays",
+      "square-array-142"
+    ],
+    [
+      "arrays",
+      "square-array-143"
+    ],
+    [
       "as",
       "as-0101"
     ],
@@ -848,11 +1016,27 @@
     ],
     [
       "as",
+      "as-0136"
+    ],
+    [
+      "as",
+      "as-0137"
+    ],
+    [
+      "as",
+      "as-0138"
+    ],
+    [
+      "as",
       "as-0139"
     ],
     [
       "as",
       "as-0140"
+    ],
+    [
+      "as",
+      "as-0141"
     ],
     [
       "as",
@@ -2489,6 +2673,10 @@
     [
       "base-uri",
       "base-uri-049"
+    ],
+    [
+      "base-uri",
+      "base-uri-050"
     ],
     [
       "boolean",
@@ -6520,6 +6708,10 @@
     ],
     [
       "error",
+      "error-3360c"
+    ],
+    [
+      "error",
       "error-3365a"
     ],
     [
@@ -8907,6 +9099,14 @@
       "initial-template-902"
     ],
     [
+      "innermost",
+      "innermost-001"
+    ],
+    [
+      "innermost",
+      "innermost-901"
+    ],
+    [
       "iterate",
       "iterate-001"
     ],
@@ -9033,6 +9233,18 @@
     [
       "json-to-xml",
       "json-to-xml-009"
+    ],
+    [
+      "json-to-xml",
+      "json-to-xml-010"
+    ],
+    [
+      "json-to-xml",
+      "json-to-xml-011"
+    ],
+    [
+      "json-to-xml",
+      "json-to-xml-012"
     ],
     [
       "json-to-xml",
@@ -9932,6 +10144,10 @@
     ],
     [
       "match",
+      "match-052"
+    ],
+    [
+      "match",
       "match-057"
     ],
     [
@@ -9977,6 +10193,14 @@
     [
       "match",
       "match-068"
+    ],
+    [
+      "match",
+      "match-070"
+    ],
+    [
+      "match",
+      "match-071"
     ],
     [
       "match",
@@ -15168,6 +15392,10 @@
     ],
     [
       "predicate",
+      "predicate-055"
+    ],
+    [
+      "predicate",
       "predicate-057"
     ],
     [
@@ -19336,6 +19564,18 @@
     ],
     [
       "resolve-uri",
+      "resolve-uri-009"
+    ],
+    [
+      "resolve-uri",
+      "resolve-uri-010"
+    ],
+    [
+      "resolve-uri",
+      "resolve-uri-011"
+    ],
+    [
+      "resolve-uri",
       "resolve-uri-012"
     ],
     [
@@ -20364,6 +20604,10 @@
     ],
     [
       "select",
+      "select-5701"
+    ],
+    [
+      "select",
       "select-5801"
     ],
     [
@@ -20885,6 +21129,10 @@
     [
       "sequence",
       "sequence-1201"
+    ],
+    [
+      "sequence",
+      "sequence-1202"
     ],
     [
       "sequence",
@@ -22593,6 +22841,22 @@
     [
       "unparsed-text",
       "unparsed-text-18"
+    ],
+    [
+      "unparsed-text-lines",
+      "unparsed-text-lines-001"
+    ],
+    [
+      "unparsed-text-lines",
+      "unparsed-text-lines-002"
+    ],
+    [
+      "unparsed-text-lines",
+      "unparsed-text-lines-003"
+    ],
+    [
+      "unparsed-text-lines",
+      "unparsed-text-lines-005"
     ],
     [
       "use-when",
