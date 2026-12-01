@@ -559,6 +559,41 @@ fn attrs(n: Node<'_, '_>, allowed: &[&str]) -> Result<(), Diagnostic> {
                     ));
                 }
             }
+            // Real XSLT attributes this engine does not implement stay "unsupported"; any other
+            // unqualified attribute is simply not allowed on the element (XTSE0090).
+            let implemented_elsewhere = a.namespace().is_some()
+                || a.name().starts_with('_')
+                || matches!(
+                    a.name(),
+                    "default-collation"
+                        | "default-validation"
+                        | "extension-element-prefixes"
+                        | "version"
+                        | "visibility"
+                        | "validation"
+                        | "type"
+                        | "package-version"
+                        | "package-name"
+                        | "streamable"
+                        | "use-accumulators"
+                        | "copy-accumulators"
+                        | "input-type-annotations"
+                        | "override-extension-function"
+                        | "new-each-time"
+                        | "normalization-form"
+                        | "on-multiple-match"
+                        | "warning-on-multiple-match"
+                        | "warning-on-no-match"
+                        | "identity-sensitive"
+                        | "cache"
+                );
+            if !implemented_elsewhere && n.tag_name().namespace() == Some(XSL) {
+                return Err(static_error(
+                    n,
+                    "XTSE0090",
+                    format!("invalid attribute: {}", a.name()),
+                ));
+            }
             return Err(error(n, format!("unsupported attribute: {}", a.name())));
         }
     }
@@ -568,7 +603,7 @@ fn empty(n: Node<'_, '_>) -> Result<(), Diagnostic> {
     if n.children()
         .any(|c| c.is_element() || c.is_text() && !xml_space(c.text().unwrap_or_default()))
     {
-        return Err(error(n, "instruction content is unsupported"));
+        return Err(static_error(n, "XTSE0260", "this element must be empty"));
     }
     Ok(())
 }
@@ -688,7 +723,11 @@ fn binding(n: Node<'_, '_>, parameter: bool, depth: usize) -> Result<Binding, Di
     )?;
     check_component_namespace(n, &id, false)?;
     let value = if let Some(s) = n.attribute("select") {
-        empty(n)?;
+        // A select attribute together with content is XTSE0620 for variables and parameters.
+        empty(n).map_err(|mut e| {
+            e.code = "XTSE0620".into();
+            e
+        })?;
         BindingValue::Select(expr(n, s)?)
     } else {
         let body = body(n, depth + 1, false)?;
@@ -2430,7 +2469,10 @@ fn body(
                         attrs(n, &["select"])?;
                         out.push(Instruction::Break(match n.attribute("select") {
                             Some(s) => {
-                                empty(n)?;
+                                empty(n).map_err(|mut e| {
+                                    e.code = "XTSE3125".into();
+                                    e
+                                })?;
                                 vec![Instruction::Sequence(expr(n, s)?)]
                             }
                             None => body(n, depth + 1, false)?,
@@ -3293,9 +3335,9 @@ fn imports_of(
             continue;
         }
         let including = n.tag_name().name() == "include";
+        let href = required(n, "href")?;
         attrs(n, &["href"])?;
         empty(n)?;
-        let href = required(n, "href")?;
         let Some(resolver) = resolver else {
             if including {
                 // The include arm reports a missing resolver itself.
@@ -3841,9 +3883,9 @@ fn declarations(
                 }
             }
             "include" => {
+                let href = required(n, "href")?;
                 attrs(n, &["href"])?;
                 empty(n)?;
-                let href = required(n, "href")?;
                 let Some(resolver) = resolver else {
                     return Err(error(n, "xsl:include needs a resource resolver"));
                 };
