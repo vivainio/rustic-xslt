@@ -67,3 +67,19 @@ fn serialization_errors_have_their_codes() {
     assert_eq!(code("serialize(1, map{'method':'nonsense'})"), "SEPM0016");
     assert_eq!(code("serialize(1, map{'method':1})"), "XPTY0004");
 }
+
+#[test]
+fn parse_xml_builds_a_document_and_rejects_bad_input() {
+    check(&[
+        ("parse-xml('<a><b>x</b></a>')/a/b/string()", "x"),
+        ("parse-xml('<a/>') instance of document-node()", "true"),
+        ("empty(parse-xml(()))", "true"),
+        (
+            "serialize(parse-xml('<a x=\"1\"><b/></a>'))",
+            "<a x=\"1\"><b/></a>",
+        ),
+    ]);
+    let code = |expr: &str| run(expr).unwrap_err().code;
+    assert_eq!(code("parse-xml('<a>')"), "FODC0006");
+    assert_eq!(code("parse-xml('not xml')"), "FODC0006");
+}

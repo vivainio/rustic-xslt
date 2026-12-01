@@ -59,3 +59,37 @@ fn a_supplied_value_satisfies_a_required_static_parameter() {
         .unwrap();
     assert_eq!(sheet.transform("<r/>").unwrap(), "given");
 }
+
+#[test]
+fn an_import_after_an_include_sees_the_included_static_variables() {
+    // DocBook places xsl:import after xsl:include; the imported module's use-when must see the
+    // static variable declared by the included one.
+    let main = r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+        <xsl:include href="vars.xsl"/>
+        <xsl:import href="late.xsl"/>
+        <xsl:output method="text"/>
+        <xsl:template match="/"><xsl:call-template name="late"/></xsl:template>
+    </xsl:stylesheet>"#;
+    let resolver = |uri: &str| -> Result<String, rust_xslt::Diagnostic> {
+        let text = match uri {
+            "vars.xsl" => {
+                r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:xs="http://www.w3.org/2001/XMLSchema"><xsl:variable name="mode" static="yes" as="xs:string*" select="('a','b')"/></xsl:stylesheet>"#
+            }
+            "late.xsl" => {
+                r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:template name="late"><xsl:text use-when="'b' = $mode">seen</xsl:text></xsl:template></xsl:stylesheet>"#
+            }
+            _ => {
+                return Err(rust_xslt::Diagnostic {
+                    code: "FODC0002".into(),
+                    message: format!("missing {uri}"),
+                    phase: "compile",
+                    line: 0,
+                    column: 0,
+                });
+            }
+        };
+        Ok(text.to_owned())
+    };
+    let sheet = Stylesheet::compile_with_resolver(main, &resolver).unwrap();
+    assert_eq!(sheet.transform("<r/>").unwrap(), "seen");
+}

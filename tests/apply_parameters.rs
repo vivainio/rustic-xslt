@@ -60,7 +60,6 @@ fn ordinary_parameters_do_not_leak_into_explicit_nested_applications() {
 fn argument_names_and_sort_order_are_checked_statically() {
     for body in [
         r#"<xsl:apply-templates><xsl:with-param name="a:p"/><xsl:with-param name="b:p"/></xsl:apply-templates>"#,
-        r#"<xsl:apply-templates><xsl:with-param name="p"/><xsl:sort/></xsl:apply-templates>"#,
         r#"<xsl:apply-templates>bad</xsl:apply-templates>"#,
     ] {
         assert!(
@@ -133,4 +132,20 @@ fn streamed_record_local_constructor_arguments_work() {
         .unwrap();
     assert_eq!(stats.records, 2);
     assert_eq!(output, b"A:1;A:2;B:3;");
+}
+
+#[test]
+fn with_param_and_sort_may_appear_in_either_order() {
+    let source = sheet(
+        "3.0",
+        r#"<xsl:template match="/"><xsl:apply-templates select="r/n"><xsl:with-param name="p" select="'x'"/><xsl:sort select="." order="descending"/></xsl:apply-templates></xsl:template>
+           <xsl:template match="n"><xsl:param name="p"/><xsl:value-of select="concat($p, .)"/></xsl:template>"#,
+    );
+    assert_eq!(
+        Stylesheet::compile(&source)
+            .unwrap()
+            .transform("<r><n>1</n><n>2</n></r>")
+            .unwrap(),
+        "x2x1"
+    );
 }

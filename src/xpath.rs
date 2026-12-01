@@ -1505,6 +1505,7 @@ impl Parser {
                             "document-node",
                             "element",
                             "attribute",
+                            "namespace-node",
                         ]
                         .contains(&n.as_str()) =>
                 {
@@ -1923,6 +1924,7 @@ fn function_arity(name: &str) -> Option<(usize, usize)> {
         "parse-json" | "json-to-xml" | "xml-to-json" => (1, 2),
         "copy-of" | "snapshot" => (0, 1),
         "serialize" => (1, 2),
+        "parse-xml" => (1, 1),
         "random-number-generator" => (0, 1),
         "\0random-next" => (1, 1),
         "\0random-permute" => (2, 2),
@@ -3561,6 +3563,27 @@ fn call_named<'a>(
             .clone()
             .ok_or_else(|| err("FOJS0001", "json-to-xml requires a transformation context"))?;
         runtime.trees.construct(xml, None, "XPTY0004")?
+    } else if name == "parse-xml" {
+        let text = match args[0].as_slice() {
+            [] => return Ok(vec![]),
+            _ => crate::string_functions::string(&args[0], false, backwards)?,
+        };
+        budget.charge(text.len())?;
+        let runtime = vars
+            .runtime
+            .clone()
+            .ok_or_else(|| err("FODC0006", "parse-xml requires a transformation context"))?;
+        // The XML parser rejects a DTD and malformed input alike; both are invalid content.
+        runtime
+            .trees
+            .load_document(text, None, runtime.sheet)
+            .map_err(|error| {
+                if error.code == "XPDY0130" {
+                    error
+                } else {
+                    err("FODC0006", "the string is not well-formed XML")
+                }
+            })?
     } else if matches!(name, "copy-of" | "snapshot") {
         let items = match args.into_iter().next() {
             Some(items) => items,

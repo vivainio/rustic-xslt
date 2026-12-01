@@ -1002,6 +1002,77 @@ fn expand_shadow_attributes(source: &str) -> Result<std::borrow::Cow<'_, str>, D
     }
     Ok(text.into())
 }
+/// Evaluate static `xsl:param`/`xsl:variable` declarations in document order across modules
+/// before the real compile. XSLT processes `xsl:import` where it appears, so a module imported
+/// after an `xsl:include` can use that module's static variables in `use-when`; the compile
+/// itself hoists imports and would not see them yet.
+#[inline(never)]
+fn prescan_static(
+    root: Node<'_, '_>,
+    resolver: Option<Resolver<'_>>,
+    depth: usize,
+) -> Result<(), Diagnostic> {
+    if depth > 16 {
+        return Ok(());
+    }
+    for n in root.children().filter(|c| c.is_element()) {
+        if n.tag_name().namespace() != Some(XSL) {
+            continue;
+        }
+        match n.tag_name().name() {
+            "import" | "include" => {
+                let (Some(href), Some(resolver)) = (n.attribute("href"), resolver) else {
+                    continue;
+                };
+                let module_uri =
+                    crate::uri_resolution::resolve(href, stylesheet_base_uri(n).as_deref()).ok();
+                // Problems loading a module are reported by the real compile.
+                let Ok(text) = resolver(module_uri.as_deref().unwrap_or(href)) else {
+                    continue;
+                };
+                let Ok(text) = expand_shadow_attributes(&text).map(std::borrow::Cow::into_owned)
+                else {
+                    continue;
+                };
+                let Ok(doc) = crate::parse(&text, "compile") else {
+                    continue;
+                };
+                with_module_base(module_uri, || {
+                    prescan_static(doc.root_element(), Some(resolver), depth + 1)
+                })?;
+            }
+            "param" | "variable"
+                if n.attribute("static")
+                    .is_some_and(|v| matches!(v.trim(), "yes" | "true" | "1")) =>
+            {
+                if use_when_excludes(n).unwrap_or(true) {
+                    continue;
+                }
+                let Some(name) = n
+                    .attribute("name")
+                    .and_then(|name| component_name(n, name).ok())
+                else {
+                    continue;
+                };
+                let supplied = (n.tag_name().name() == "param")
+                    .then(|| STATIC_OVERRIDES.with(|o| o.borrow().get(&name).cloned()))
+                    .flatten();
+                let value = match (supplied, n.attribute("select")) {
+                    (Some(value), _) => value,
+                    (None, Some(select)) => match static_value(n, select) {
+                        Ok(value) => value,
+                        // The real compile reports the error with its own position.
+                        Err(_) => continue,
+                    },
+                    (None, None) => vec![xpath::Item::String(String::new())],
+                };
+                STATIC_VARIABLES.with(|v| v.borrow_mut().insert(name, value));
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
 /// Whether a `use-when` condition on this element excludes it.
 fn use_when_excludes(n: Node<'_, '_>) -> Result<bool, Diagnostic> {
     let condition = if n.tag_name().namespace() == Some(XSL) {
@@ -1442,7 +1513,14 @@ fn sorts(n: Node<'_, '_>) -> Result<Vec<Sort>, Diagnostic> {
                     "apply-templates requires sort or with-param children",
                 ));
             }
-            content = true;
+            // xsl:with-param may be interleaved with xsl:sort inside xsl:apply-templates.
+            let parameter = n.tag_name().name() == "apply-templates"
+                && c.is_element()
+                && c.tag_name().namespace() == Some(XSL)
+                && c.tag_name().name() == "with-param";
+            if !parameter {
+                content = true;
+            }
         }
     }
     Ok(keys)
@@ -3273,7 +3351,10 @@ fn declarations(
             }
             continue;
         }
-        other_seen = true;
+        // Saxon, and the DocBook stylesheets that depend on it, accept xsl:import after xsl:include.
+        if n.tag_name().name() != "include" {
+            other_seen = true;
+        }
         match n.tag_name().name() {
             "namespace-alias" => add_namespace_alias(n, sheet, precedence)?,
             "accumulator" => add_accumulator(n, sheet, precedence)?,
@@ -4558,6 +4639,9 @@ fn compile_inner(source: &str, resolver: Option<Resolver<'_>>) -> Result<Stylesh
     let source = expand_shadow_attributes(source)?;
     let source = source.as_ref();
     let doc = crate::parse(source, "compile")?;
+    if resolver.is_some() {
+        prescan_static(doc.root_element(), resolver, 0)?;
+    }
     let root = doc.root_element();
     let simplified = root.tag_name().namespace() != Some(XSL);
     let version = module_version(root)?;
