@@ -1,6 +1,30 @@
 //! XDM node handles retain document identity and can hide a fragment parser's
 //! synthetic wrapper behind a real document-node view.
 use roxmltree::Node;
+thread_local! {
+    /// Creation-order ranks of documents, keyed by address. Ordering nodes of different
+    /// documents by memory address would vary between runs.
+    static DOCUMENT_RANKS: std::cell::RefCell<std::collections::HashMap<usize, usize>> =
+        std::cell::RefCell::new(std::collections::HashMap::new());
+    static NEXT_DOCUMENT_RANK: std::cell::Cell<usize> = const { std::cell::Cell::new(1) };
+}
+/// Record a newly created document; a reused address gets a fresh rank.
+fn register_document(document: &roxmltree::Document<'_>) {
+    let address = std::ptr::from_ref(document) as usize;
+    let rank = NEXT_DOCUMENT_RANK.with(|next| {
+        let rank = next.get();
+        next.set(rank + 1);
+        rank
+    });
+    DOCUMENT_RANKS.with(|ranks| ranks.borrow_mut().insert(address, rank));
+}
+fn document_rank(document: &roxmltree::Document<'_>) -> usize {
+    let address = std::ptr::from_ref(document) as usize;
+    DOCUMENT_RANKS
+        .with(|ranks| ranks.borrow().get(&address).copied())
+        // Documents not created through `tree` or `fragment` sort after the registered ones.
+        .unwrap_or(address | (1 << (usize::BITS - 1)))
+}
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct XNode<'a> {
     pub raw: Node<'a, 'a>,
@@ -16,6 +40,7 @@ pub(crate) struct XNode<'a> {
 }
 impl<'a> XNode<'a> {
     pub fn tree(raw: Node<'a, 'a>) -> Self {
+        register_document(raw.document());
         Self {
             raw,
             attribute: None,
@@ -28,6 +53,7 @@ impl<'a> XNode<'a> {
         }
     }
     pub fn fragment(raw: Node<'a, 'a>) -> Self {
+        register_document(raw.document());
         Self {
             raw,
             attribute: None,
@@ -273,7 +299,7 @@ impl<'a> XNode<'a> {
             (None, attribute) => attribute.unwrap_or(("", None)),
         };
         (
-            std::ptr::from_ref(self.raw.document()) as usize,
+            document_rank(self.raw.document()),
             self.raw.id().get(),
             if self.is_namespace() {
                 1

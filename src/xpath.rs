@@ -1847,6 +1847,8 @@ fn xslt_function(name: &str) -> bool {
             | "accumulator-after"
             | "current-group"
             | "current-grouping-key"
+            | "current-merge-group"
+            | "current-merge-key"
             | "key"
             | "document"
             | "system-property"
@@ -1945,7 +1947,8 @@ fn function_arity(name: &str) -> Option<(usize, usize)> {
         name if crate::maps::arity(name).is_some() => crate::maps::arity(name).unwrap(),
         "accumulator-before" | "accumulator-after" => (1, 1),
         "key" => (2, 3),
-        "current" | "current-group" | "current-grouping-key" => (0, 0),
+        "current" | "current-group" | "current-grouping-key" | "current-merge-key" => (0, 0),
+        "current-merge-group" => (0, 1),
         "regex-group" => (1, 1),
         "path" => (0, 1),
         "matches" => (2, 3),
@@ -3394,6 +3397,39 @@ fn call_named<'a>(
                 "current-group() is used outside xsl:for-each-group",
             )
         })?
+    } else if name == "current-merge-key" {
+        vars.get(CURRENT_KEY).cloned().ok_or_else(|| {
+            err(
+                "XTDE3480",
+                "current-merge-key() is used outside xsl:merge-action",
+            )
+        })?
+    } else if name == "current-merge-group" {
+        let group = vars.get(CURRENT_GROUP).ok_or_else(|| {
+            err(
+                "XTDE3480",
+                "current-merge-group() is used outside xsl:merge-action",
+            )
+        })?;
+        let wanted = match args.first() {
+            Some(value) => Some(crate::string_functions::string(value, false, backwards)?),
+            None => None,
+        };
+        let mut items = vec![];
+        for member in group {
+            budget.tick()?;
+            let entry = crate::maps::entries(std::slice::from_ref(member))?;
+            if let Some(wanted) = &wanted {
+                let name = entry.get(&Item::String("name".into()));
+                if !name.is_some_and(|n| matches!(n.as_slice(), [Item::String(s)] if s == wanted)) {
+                    continue;
+                }
+            }
+            if let Some(item) = entry.get(&Item::String("item".into())) {
+                items.extend(item.iter().cloned());
+            }
+        }
+        items
     } else if name == "current-grouping-key" {
         vars.get(CURRENT_KEY)
             .cloned()

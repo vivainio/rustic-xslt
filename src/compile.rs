@@ -374,6 +374,39 @@ fn choose_branches<'a>(n: Node<'a, 'a>) -> Result<Vec<(Option<Expr>, Node<'a, 'a
 thread_local! {
     static MODULE_BASE_URI: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
 }
+thread_local! {
+    /// URIs of the modules currently being processed, outermost first.
+    static MODULE_STACK: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+/// Marks a module as being processed until dropped.
+struct ModuleGuard(bool);
+impl Drop for ModuleGuard {
+    fn drop(&mut self) {
+        if self.0 {
+            MODULE_STACK.with(|stack| {
+                stack.borrow_mut().pop();
+            });
+        }
+    }
+}
+/// Enter a module, failing at once with `code` when it is already being processed.
+fn enter_module(uri: Option<&str>, n: Node<'_, '_>, code: &str) -> Result<ModuleGuard, Diagnostic> {
+    let Some(uri) = uri else {
+        return Ok(ModuleGuard(false));
+    };
+    MODULE_STACK.with(|stack| {
+        let mut stack = stack.borrow_mut();
+        if stack.iter().any(|open| open == uri) {
+            return Err(static_error(
+                n,
+                code,
+                "stylesheet module includes or imports itself",
+            ));
+        }
+        stack.push(uri.to_owned());
+        Ok(ModuleGuard(true))
+    })
+}
 fn with_module_base<T>(base: Option<String>, f: impl FnOnce() -> T) -> T {
     struct Restore(Option<String>);
     impl Drop for Restore {
@@ -872,7 +905,9 @@ thread_local! {
 }
 /// Evaluate a static (compile-time) expression such as a `use-when` condition.
 fn static_value(n: Node<'_, '_>, source: &str) -> Result<xpath::Value<'static>, Diagnostic> {
-    let parsed = expr(n, source)?;
+    static_eval(n, &expr(n, source)?)
+}
+fn static_eval(n: Node<'_, '_>, parsed: &Expr) -> Result<xpath::Value<'static>, Diagnostic> {
     let variables = STATIC_VARIABLES.with(|v| v.borrow().clone());
     let mut budget = xpath::Budget::new(crate::Limits::default());
     let focus = xpath::Focus {
@@ -880,13 +915,89 @@ fn static_value(n: Node<'_, '_>, source: &str) -> Result<xpath::Value<'static>, 
         position: 0,
         size: 0,
     };
-    xpath::eval(&parsed, &focus, &variables, &mut budget, 0, false).map_err(|mut e| {
+    xpath::eval(parsed, &focus, &variables, &mut budget, 0, false).map_err(|mut e| {
         let pos = n.document().text_pos_at(n.range().start);
         e.phase = "compile";
         e.line = pos.row;
         e.column = pos.col;
         e
     })
+}
+/// Shadow attributes: `_name="{static-expression}"` on an XSLT element supplies `name` at
+/// compile time. They are evaluated in document order against the static parameters and
+/// variables declared so far, then written back into the source text so the ordinary
+/// attribute readers see them.
+#[inline(never)]
+fn expand_shadow_attributes(source: &str) -> Result<std::borrow::Cow<'_, str>, Diagnostic> {
+    let candidate = source
+        .as_bytes()
+        .windows(3)
+        .any(|w| w[0].is_ascii_whitespace() && w[1] == b'_' && w[2].is_ascii_alphabetic());
+    if !candidate {
+        return Ok(source.into());
+    }
+    let doc = crate::parse(source, "compile")?;
+    let root = doc.root_element();
+    if root.tag_name().namespace() != Some(XSL) {
+        return Ok(source.into());
+    }
+    let mut edits: Vec<(std::ops::Range<usize>, String)> = vec![];
+    for top in root.children().filter(|c| c.is_element()) {
+        let mut replaced_select = None;
+        for element in top.descendants().filter(|d| d.is_element()) {
+            if element.tag_name().namespace() != Some(XSL) {
+                continue;
+            }
+            for attribute in element.attributes() {
+                let name = attribute.name();
+                if attribute.namespace().is_some() || !name.starts_with('_') || name.len() < 2 {
+                    continue;
+                }
+                let mut value = String::new();
+                for part in avt(element, attribute.value())? {
+                    let result = static_eval(element, &part)?;
+                    let text = crate::string_functions::string(&result, false, false)?;
+                    value.push_str(&text);
+                }
+                if element == top && &name[1..] == "select" {
+                    replaced_select = Some(value.clone());
+                }
+                let escaped = value
+                    .replace('&', "&amp;")
+                    .replace('<', "&lt;")
+                    .replace('"', "&quot;");
+                edits.push((attribute.range(), format!("{}=\"{escaped}\"", &name[1..])));
+            }
+        }
+        // A static parameter or variable becomes visible to the declarations after it.
+        let is_static = top.tag_name().namespace() == Some(XSL)
+            && matches!(top.tag_name().name(), "param" | "variable")
+            && top
+                .attribute("static")
+                .is_some_and(|v| matches!(v.trim(), "yes" | "true" | "1"));
+        if is_static && let Some(name) = top.attribute("name") {
+            let name = component_name(top, name)?;
+            let supplied = (top.tag_name().name() == "param")
+                .then(|| STATIC_OVERRIDES.with(|o| o.borrow().get(&name).cloned()))
+                .flatten();
+            let select = replaced_select.or_else(|| top.attribute("select").map(str::to_owned));
+            let value = match (supplied, select) {
+                (Some(value), _) => value,
+                (None, Some(select)) => static_value(top, &select)?,
+                (None, None) => vec![xpath::Item::String(String::new())],
+            };
+            STATIC_VARIABLES.with(|v| v.borrow_mut().insert(name, value));
+        }
+    }
+    if edits.is_empty() {
+        return Ok(source.into());
+    }
+    edits.sort_by_key(|(range, _)| std::cmp::Reverse(range.start));
+    let mut text = source.to_owned();
+    for (range, replacement) in edits {
+        text.replace_range(range, &replacement);
+    }
+    Ok(text.into())
 }
 /// Whether a `use-when` condition on this element excludes it.
 fn use_when_excludes(n: Node<'_, '_>) -> Result<bool, Diagnostic> {
@@ -1050,6 +1161,250 @@ fn with_params(
     }
     Ok(params)
 }
+/// `xsl:merge`: tag every source item with its source, name and merge keys, stably sort by the
+/// keys (the sources are already ordered, so this merges them), and run the action once per run of
+/// equal keys. `current-merge-group()` reads the tagged group members.
+#[inline(never)]
+fn compile_merge(n: Node<'_, '_>, depth: usize) -> Result<Instruction, Diagnostic> {
+    attrs(n, &[])?;
+    let mut sources = vec![];
+    let mut action = None;
+    for c in n.children() {
+        if c.is_text() && !xml_space(c.text().unwrap_or_default()) {
+            return Err(static_error(c, "XTSE0010", "unexpected text in xsl:merge"));
+        }
+        if !c.is_element() {
+            continue;
+        }
+        if c.tag_name().namespace() != Some(XSL) {
+            return Err(static_error(
+                c,
+                "XTSE0010",
+                "unexpected element in xsl:merge",
+            ));
+        }
+        match c.tag_name().name() {
+            "merge-source" if action.is_none() => sources.push(c),
+            "merge-action" if action.is_none() && !sources.is_empty() => action = Some(c),
+            "fallback" => {}
+            _ => {
+                return Err(static_error(
+                    c,
+                    "XTSE0010",
+                    "xsl:merge requires xsl:merge-source elements followed by one xsl:merge-action",
+                ));
+            }
+        }
+    }
+    let action = action
+        .ok_or_else(|| static_error(n, "XTSE0010", "xsl:merge requires an xsl:merge-action"))?;
+    attrs(action, &[])?;
+    let string = |text: &str| Expr::String(text.into());
+    let lookup = |base: Expr, key: Expr| Expr::Lookup(Box::new(base), Some(Box::new(key)));
+    let mut tagged = vec![];
+    let mut key_count = None;
+    let mut sort_keys: Vec<Sort> = vec![];
+    for (index, source) in sources.iter().enumerate() {
+        attrs(
+            *source,
+            &[
+                "name",
+                "for-each-item",
+                "for-each-source",
+                "select",
+                "streamable",
+                "use-accumulators",
+                "sort-before-merge",
+                "validation",
+                "type",
+            ],
+        )?;
+        if source.attribute("for-each-item").is_some()
+            && source.attribute("for-each-source").is_some()
+        {
+            return Err(static_error(
+                *source,
+                "XTSE3195",
+                "for-each-item and for-each-source are mutually exclusive",
+            ));
+        }
+        let mut select = expr(*source, required(*source, "select")?)?;
+        if let Some(each) = source.attribute("for-each-item") {
+            select = Expr::Binary("!".into(), Box::new(expr(*source, each)?), Box::new(select));
+        } else if let Some(each) = source.attribute("for-each-source") {
+            // Each URI is loaded as a document that becomes the focus for `select`.
+            let load = Expr::LookupContext(
+                Box::new(Expr::Call("doc".into(), vec![Expr::Context])),
+                namespaces(*source).clone(),
+            );
+            select = Expr::Binary(
+                "!".into(),
+                Box::new(expr(*source, each)?),
+                Box::new(Expr::Binary("!".into(), Box::new(load), Box::new(select))),
+            );
+        }
+        let mut keys = vec![];
+        for c in source.children() {
+            if c.is_text() && !xml_space(c.text().unwrap_or_default()) {
+                return Err(static_error(
+                    c,
+                    "XTSE0010",
+                    "unexpected text in xsl:merge-source",
+                ));
+            }
+            if !c.is_element() {
+                continue;
+            }
+            if !(c.tag_name().namespace() == Some(XSL) && c.tag_name().name() == "merge-key") {
+                return Err(static_error(
+                    c,
+                    "XTSE0010",
+                    "xsl:merge-source may contain only xsl:merge-key",
+                ));
+            }
+            empty(c)?;
+            // Numeric keys are converted so integers and untyped values group together; other
+            // keys keep their types (untyped values already compare as strings when grouping).
+            let key = expr(c, required(c, "select")?)?;
+            keys.push(match c.attribute("data-type").map(str::trim) {
+                Some("number") => Expr::Call("number".into(), vec![key]),
+                _ => key,
+            });
+            if index == 0 {
+                // The first source decides ordering; the others must agree on the number of keys.
+                let position = keys.len() as i64;
+                sort_keys.push(sort_key(
+                    c,
+                    Some(lookup(
+                        lookup(Expr::Context, string("k")),
+                        Expr::Number(crate::number::Number::Integer(position.into())),
+                    )),
+                    false,
+                    &[
+                        "select",
+                        "data-type",
+                        "order",
+                        "case-order",
+                        "lang",
+                        "collation",
+                    ],
+                )?);
+            } else {
+                attrs(
+                    c,
+                    &[
+                        "select",
+                        "data-type",
+                        "order",
+                        "case-order",
+                        "lang",
+                        "collation",
+                    ],
+                )?;
+            }
+        }
+        if keys.is_empty() || key_count.is_some_and(|count| count != keys.len()) {
+            return Err(static_error(
+                *source,
+                "XTSE0010",
+                "every xsl:merge-source needs the same, non-zero number of xsl:merge-key elements",
+            ));
+        }
+        key_count = Some(keys.len());
+        let name = match source.attribute("name") {
+            Some(name) => string(name),
+            None => Expr::Sequence(vec![]),
+        };
+        let entry = Expr::MapConstructor(vec![
+            (string("name"), name),
+            (string("item"), Expr::Context),
+            (string("k"), Expr::ArraySquare(keys)),
+        ]);
+        tagged.push(Expr::Binary("!".into(), Box::new(select), Box::new(entry)));
+    }
+    let merged = Expr::Sorted(Box::new(Expr::Sequence(tagged)), sort_keys);
+    Ok(Instruction::ForEachGroup(
+        merged,
+        Grouping::Adjacent(lookup(Expr::Context, string("k")), true),
+        vec![],
+        body(action, depth + 1, false)?,
+    ))
+}
+/// Parse the sorting properties of an `xsl:sort` or `xsl:merge-key` element. `select`
+/// overrides the key expression when the caller has already compiled it.
+fn sort_key(
+    c: Node<'_, '_>,
+    select: Option<Expr>,
+    first: bool,
+    allowed: &[&str],
+) -> Result<Sort, Diagnostic> {
+    attrs(c, allowed)?;
+    empty(c)?;
+    if c.attribute("stable").is_some() && !first {
+        return Err(static_error(
+            c,
+            "XTSE1017",
+            "stable is permitted only on the first sort key",
+        ));
+    }
+    let dynamic_attr = |name: &str| -> Result<Option<Vec<Expr>>, Diagnostic> {
+        match c.attribute(name) {
+            Some(v) if v.contains(['{', '}']) => avt(c, v).map(Some),
+            _ => Ok(None),
+        }
+    };
+    let dynamic = DynamicSort {
+        stable: dynamic_attr("stable")?,
+        data_type: dynamic_attr("data-type")?,
+        order: dynamic_attr("order")?,
+        case_order: dynamic_attr("case-order")?,
+        collation: dynamic_attr("collation")?,
+    };
+    let numeric = match c.attribute("data-type").unwrap_or("text") {
+        _ if dynamic.data_type.is_some() => false,
+        "text" => false,
+        "number" => true,
+        _ => return Err(error(c, "unsupported sort data-type")),
+    };
+    let descending = match c.attribute("order").unwrap_or("ascending") {
+        _ if dynamic.order.is_some() => false,
+        "ascending" => false,
+        "descending" => true,
+        _ => return Err(error(c, "unsupported sort order")),
+    };
+    let case_order = if dynamic.case_order.is_some() {
+        ""
+    } else {
+        c.attribute("case-order").unwrap_or("")
+    };
+    if !["", "upper-first", "lower-first"].contains(&case_order) {
+        return Err(error(c, "unsupported case-order"));
+    }
+    let collation = match c.attribute("collation") {
+        Some(uri) if dynamic.collation.is_none() => Some(
+            crate::collation::Collation::parse(uri.trim()).map_err(|mut e| {
+                e.code = "XTDE1035".into();
+                e.phase = "compile";
+                e
+            })?,
+        ),
+        _ => None,
+    };
+    if dynamic.stable.is_none() {
+        boolean_attribute(c, "stable", true)?;
+    }
+    Ok(Sort {
+        select: match select {
+            Some(select) => select,
+            None => expr(c, c.attribute("select").unwrap_or("."))?,
+        },
+        numeric,
+        descending,
+        case_order: case_order.into(),
+        collation,
+        dynamic,
+    })
+}
 fn sorts(n: Node<'_, '_>) -> Result<Vec<Sort>, Diagnostic> {
     let mut keys = vec![];
     let mut content = false;
@@ -1059,8 +1414,10 @@ fn sorts(n: Node<'_, '_>) -> Result<Vec<Sort>, Diagnostic> {
             if content {
                 return Err(error(c, "sort keys must precede the instruction body"));
             }
-            attrs(
+            keys.push(sort_key(
                 c,
+                None,
+                keys.is_empty(),
                 &[
                     "select",
                     "data-type",
@@ -1070,69 +1427,7 @@ fn sorts(n: Node<'_, '_>) -> Result<Vec<Sort>, Diagnostic> {
                     "collation",
                     "stable",
                 ],
-            )?;
-            empty(c)?;
-            if c.attribute("stable").is_some() && !keys.is_empty() {
-                return Err(static_error(
-                    c,
-                    "XTSE1017",
-                    "stable is permitted only on the first sort key",
-                ));
-            }
-            let dynamic_attr = |name: &str| -> Result<Option<Vec<Expr>>, Diagnostic> {
-                match c.attribute(name) {
-                    Some(v) if v.contains(['{', '}']) => avt(c, v).map(Some),
-                    _ => Ok(None),
-                }
-            };
-            let dynamic = DynamicSort {
-                stable: dynamic_attr("stable")?,
-                data_type: dynamic_attr("data-type")?,
-                order: dynamic_attr("order")?,
-                case_order: dynamic_attr("case-order")?,
-                collation: dynamic_attr("collation")?,
-            };
-            let numeric = match c.attribute("data-type").unwrap_or("text") {
-                _ if dynamic.data_type.is_some() => false,
-                "text" => false,
-                "number" => true,
-                _ => return Err(error(c, "unsupported sort data-type")),
-            };
-            let descending = match c.attribute("order").unwrap_or("ascending") {
-                _ if dynamic.order.is_some() => false,
-                "ascending" => false,
-                "descending" => true,
-                _ => return Err(error(c, "unsupported sort order")),
-            };
-            let case_order = if dynamic.case_order.is_some() {
-                ""
-            } else {
-                c.attribute("case-order").unwrap_or("")
-            };
-            if !["", "upper-first", "lower-first"].contains(&case_order) {
-                return Err(error(c, "unsupported case-order"));
-            }
-            let collation = match c.attribute("collation") {
-                Some(uri) if dynamic.collation.is_none() => Some(
-                    crate::collation::Collation::parse(uri.trim()).map_err(|mut e| {
-                        e.code = "XTDE1035".into();
-                        e.phase = "compile";
-                        e
-                    })?,
-                ),
-                _ => None,
-            };
-            if dynamic.stable.is_none() {
-                boolean_attribute(c, "stable", true)?;
-            }
-            keys.push(Sort {
-                select: expr(c, c.attribute("select").unwrap_or("."))?,
-                numeric,
-                descending,
-                case_order: case_order.into(),
-                collation,
-                dynamic,
-            });
+            )?);
         } else if c.is_element() || c.is_text() && !xml_space(c.text().unwrap_or_default()) {
             if n.tag_name().name() == "apply-templates"
                 && !(c.is_element()
@@ -2177,6 +2472,9 @@ fn body(
                             body(n, depth + 1, false)?,
                         ));
                     }
+                    "merge" => {
+                        out.push(compile_merge(n, depth)?);
+                    }
                     "fork" => {
                         // Without streaming, every branch is evaluated against the same focus and the
                         // results are concatenated in order.
@@ -2906,6 +3204,7 @@ fn declarations(
         let module_uri =
             crate::uri_resolution::resolve(href, stylesheet_base_uri(n).as_deref()).ok();
         let imported = resolver(module_uri.as_deref().unwrap_or(href))?;
+        let imported = expand_shadow_attributes(&imported)?.into_owned();
         let doc = crate::parse(&imported, "compile")?;
         let imported_root = doc.root_element();
         if let Some(uri) = &module_uri {
@@ -2914,6 +3213,7 @@ fn declarations(
                 .insert(uri.clone(), imported.clone());
         }
 
+        let _module = enter_module(Some(module_uri.as_deref().unwrap_or(href)), n, "XTSE0210")?;
         with_module_base(module_uri, || {
             declarations(
                 imported_root,
@@ -3414,6 +3714,7 @@ fn declarations(
                 let module_uri =
                     crate::uri_resolution::resolve(href, stylesheet_base_uri(n).as_deref()).ok();
                 let included = resolver(module_uri.as_deref().unwrap_or(href))?;
+                let included = expand_shadow_attributes(&included)?.into_owned();
                 let doc = crate::parse(&included, "compile")?;
                 let included_root = doc.root_element();
                 if let Some(uri) = &module_uri {
@@ -3422,6 +3723,8 @@ fn declarations(
                         .insert(uri.clone(), included.clone());
                 }
 
+                let _module =
+                    enter_module(Some(module_uri.as_deref().unwrap_or(href)), n, "XTSE0180")?;
                 with_module_base(module_uri, || {
                     declarations(
                         included_root,
@@ -4239,11 +4542,18 @@ pub(crate) fn compile_with_base(
             "compile",
         ));
     }
-    with_module_base(Some(base.to_owned()), || compile_inner(source, resolver))
+    MODULE_STACK.with(|stack| stack.borrow_mut().clear());
+    let _root = ModuleGuard(false);
+    MODULE_STACK.with(|stack| stack.borrow_mut().push(base.to_owned()));
+    let result = with_module_base(Some(base.to_owned()), || compile_inner(source, resolver));
+    MODULE_STACK.with(|stack| stack.borrow_mut().clear());
+    result
 }
 fn compile_inner(source: &str, resolver: Option<Resolver<'_>>) -> Result<Stylesheet, Diagnostic> {
     xpath::take_document_uris();
     STATIC_VARIABLES.with(|v| v.borrow_mut().clear());
+    let source = expand_shadow_attributes(source)?;
+    let source = source.as_ref();
     let doc = crate::parse(source, "compile")?;
     let root = doc.root_element();
     let simplified = root.tag_name().namespace() != Some(XSL);
