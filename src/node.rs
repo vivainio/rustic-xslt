@@ -5,6 +5,9 @@ use roxmltree::Node;
 pub(crate) struct XNode<'a> {
     pub raw: Node<'a, 'a>,
     pub attribute: Option<(&'a str, Option<&'a str>)>,
+    /// A namespace node: its prefix (empty for the default namespace) and URI. The node's
+    /// owner element is `raw`.
+    pub namespace: Option<(&'a str, &'a str)>,
     fragment: bool,
     detached_attribute: bool,
     empty_text: bool,
@@ -16,6 +19,7 @@ impl<'a> XNode<'a> {
         Self {
             raw,
             attribute: None,
+            namespace: None,
             fragment: false,
             detached_attribute: false,
             empty_text: false,
@@ -27,6 +31,7 @@ impl<'a> XNode<'a> {
         Self {
             raw,
             attribute: None,
+            namespace: None,
             fragment: true,
             detached_attribute: false,
             empty_text: false,
@@ -38,6 +43,7 @@ impl<'a> XNode<'a> {
         Self {
             raw,
             attribute: None,
+            namespace: None,
             fragment: self.fragment,
             detached_attribute: false,
             empty_text: self.empty_text && raw == self.raw,
@@ -53,7 +59,7 @@ impl<'a> XNode<'a> {
         self.is_document().then_some(self.document_uri).flatten()
     }
     pub fn detached(mut self) -> Self {
-        self.detached_attribute = self.is_attribute();
+        self.detached_attribute = self.is_attribute() || self.is_namespace();
         self.boundary = Some(self.raw);
         self.fragment = false;
         self
@@ -68,8 +74,34 @@ impl<'a> XNode<'a> {
     pub fn is_attribute(self) -> bool {
         self.attribute.is_some()
     }
+    pub fn is_namespace(self) -> bool {
+        self.namespace.is_some()
+    }
+    /// A tree node, as opposed to an attribute or namespace node, which borrow their owner's `raw`.
+    fn plain(self) -> bool {
+        self.attribute.is_none() && self.namespace.is_none()
+    }
+    /// The namespace nodes in scope on this element, including the implicit `xml` binding.
+    pub fn namespace_nodes(self) -> Vec<Self> {
+        if !self.is_element() {
+            return vec![];
+        }
+        let mut nodes: Vec<Self> = vec![Self {
+            namespace: Some(("xml", "http://www.w3.org/XML/1998/namespace")),
+            ..self
+        }];
+        nodes.extend(self.raw.namespaces().filter_map(|ns| {
+            // An undeclared default namespace has no node.
+            let uri = ns.uri();
+            (ns.name() != Some("xml") && (ns.name().is_some() || !uri.is_empty())).then_some(Self {
+                namespace: Some((ns.name().unwrap_or(""), uri)),
+                ..self
+            })
+        }));
+        nodes
+    }
     pub fn is_document(self) -> bool {
-        !self.is_attribute()
+        self.plain()
             && if self.fragment {
                 self.raw == self.raw.document().root_element()
             } else {
@@ -77,20 +109,23 @@ impl<'a> XNode<'a> {
             }
     }
     pub fn is_element(self) -> bool {
-        !self.is_attribute() && !self.is_document() && self.raw.is_element()
+        self.plain() && !self.is_document() && self.raw.is_element()
     }
     pub fn is_text(self) -> bool {
-        !self.is_attribute() && self.raw.is_text()
+        self.plain() && self.raw.is_text()
     }
     pub fn is_comment(self) -> bool {
-        !self.is_attribute() && self.raw.is_comment()
+        self.plain() && self.raw.is_comment()
     }
     pub fn is_pi(self) -> bool {
-        !self.is_attribute() && self.raw.is_pi()
+        self.plain() && self.raw.is_pi()
     }
     pub fn string(self) -> String {
         if self.empty_text {
             return String::new();
+        }
+        if let Some((_, uri)) = self.namespace {
+            return uri.into();
         }
         if let Some((local, uri)) = self.attribute {
             return self
@@ -116,7 +151,8 @@ impl<'a> XNode<'a> {
             .into()
     }
     pub fn parent(self) -> Option<Self> {
-        if self.is_attribute() {
+        if self.is_attribute() || self.is_namespace() {
+            // Attribute and namespace nodes belong to the element held in `raw`.
             if self.detached_attribute {
                 None
             } else {
@@ -141,7 +177,9 @@ impl<'a> XNode<'a> {
         })
     }
     pub fn name(self) -> (Option<&'a str>, &'a str) {
-        if let Some((local, uri)) = self.attribute {
+        if let Some((prefix, _)) = self.namespace {
+            (None, prefix)
+        } else if let Some((local, uri)) = self.attribute {
             (uri, local)
         } else if self.is_element() {
             (
@@ -156,6 +194,13 @@ impl<'a> XNode<'a> {
         }
     }
     pub fn atomic_name(self) -> Option<crate::qname::AtomicQName> {
+        if let Some((prefix, _)) = self.namespace {
+            return (!prefix.is_empty()).then(|| crate::qname::AtomicQName {
+                uri: None,
+                local: prefix.into(),
+                prefix: None,
+            });
+        }
         if !self.is_element() && !self.is_attribute() && !self.is_pi() {
             return None;
         }
@@ -193,7 +238,7 @@ impl<'a> XNode<'a> {
     pub fn children(self) -> impl DoubleEndedIterator<Item = Self> {
         self.raw
             .children()
-            .filter(move |_| !self.is_attribute())
+            .filter(move |_| self.plain())
             .map(move |n| self.relative(n))
     }
     pub fn attributes(self) -> Vec<Self> {
@@ -205,6 +250,7 @@ impl<'a> XNode<'a> {
             .map(|a| Self {
                 raw: self.raw,
                 attribute: Some((a.name(), a.namespace())),
+                namespace: None,
                 fragment: self.fragment,
                 detached_attribute: false,
                 empty_text: false,
@@ -214,18 +260,26 @@ impl<'a> XNode<'a> {
             .collect()
     }
     pub fn descendants(self) -> Vec<Self> {
-        if self.is_attribute() {
+        if !self.plain() {
             vec![self]
         } else {
             self.raw.descendants().map(|n| self.relative(n)).collect()
         }
     }
-    pub fn order(self) -> (usize, u32, bool, &'a str, Option<&'a str>) {
-        let (local, uri) = self.attribute.unwrap_or(("", None));
+    /// Document order: an element, then its namespace nodes, then its attributes.
+    pub fn order(self) -> (usize, u32, u8, &'a str, Option<&'a str>) {
+        let (local, uri) = match (self.namespace, self.attribute) {
+            (Some((prefix, _)), _) => (prefix, None),
+            (None, attribute) => attribute.unwrap_or(("", None)),
+        };
         (
             std::ptr::from_ref(self.raw.document()) as usize,
             self.raw.id().get(),
-            self.is_attribute(),
+            if self.is_namespace() {
+                1
+            } else {
+                2 * u8::from(self.is_attribute())
+            },
             local,
             uri,
         )

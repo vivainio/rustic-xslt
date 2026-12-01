@@ -23,6 +23,7 @@ pub(crate) enum Test {
     Document,
     Element(Option<Name>),
     AttributeKind(Option<Name>),
+    NamespaceNode,
 }
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Axis {
@@ -38,6 +39,7 @@ pub(crate) enum Axis {
     PrecedingSibling,
     Following,
     Preceding,
+    Namespace,
 }
 #[derive(Debug, Clone)]
 pub(crate) struct Step {
@@ -1708,6 +1710,7 @@ impl Parser {
                     "preceding-sibling" => Axis::PrecedingSibling,
                     "following" => Axis::Following,
                     "preceding" => Axis::Preceding,
+                    "namespace" => Axis::Namespace,
                     _ => return Err(syntax(format!("unsupported axis: {n}"))),
                 };
             }
@@ -1721,6 +1724,7 @@ impl Parser {
                                 "node" => Test::Node,
                                 "text" => Test::Text,
                                 "comment" => Test::Comment,
+                                "namespace-node" => Test::NamespaceNode,
                                 "document-node" => Test::Document,
                                 "processing-instruction" => {
                                     let target = match self.peek().clone() {
@@ -1968,6 +1972,8 @@ fn function_arity(name: &str) -> Option<(usize, usize)> {
 pub(crate) fn test_node(test: &Test, n: XNode<'_>, axis: Axis) -> bool {
     let principal = if matches!(axis, Axis::Attribute) {
         n.is_attribute()
+    } else if matches!(axis, Axis::Namespace) {
+        n.is_namespace()
     } else {
         n.is_element()
     };
@@ -1975,6 +1981,7 @@ pub(crate) fn test_node(test: &Test, n: XNode<'_>, axis: Axis) -> bool {
         Test::Node => true,
         Test::Any => principal,
         Test::Name(name) => principal && n.name() == (name.uri.as_deref(), name.local.as_str()),
+        Test::NamespaceNode => n.is_namespace(),
         Test::Text => n.is_text(),
         Test::Comment => n.is_comment(),
         Test::Pi(target) => {
@@ -3151,6 +3158,7 @@ fn eval_path<'a>(
                     Axis::Parent => n.parent().into_iter().collect(),
                     Axis::Child => n.children().collect(),
                     Axis::Attribute => n.attributes(),
+                    Axis::Namespace => n.namespace_nodes(),
                     Axis::Ancestor | Axis::AncestorOrSelf => {
                         let mut out = vec![];
                         let mut current = if matches!(step.axis, Axis::AncestorOrSelf) {
@@ -5084,11 +5092,12 @@ fn function<'a>(
         return match first.as_slice() {
             [] => Ok(vec![Item::String(String::new())]),
             [Item::Node(node)] => {
-                let (document, index, attribute, local, uri) = node.order();
+                let (document, index, kind, local, uri) = node.order();
                 let mut id = format!("d{document:x}n{index}");
-                if attribute {
+                if kind != 0 {
                     use std::fmt::Write;
-                    id.push('a');
+                    // Attribute and namespace nodes share their owner's index.
+                    id.push(if kind == 1 { 'x' } else { 'a' });
                     for byte in local.bytes() {
                         budget.tick()?;
                         write!(id, "{byte:02x}").unwrap();

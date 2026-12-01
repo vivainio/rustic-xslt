@@ -17,6 +17,7 @@ pub(crate) enum Kind {
     Text,
     Comment,
     Pi,
+    NamespaceNode,
     String,
     DerivedString(crate::string_type::StringType),
     Untyped,
@@ -107,6 +108,7 @@ impl SequenceType {
             "text()" => Kind::Text,
             "comment()" => Kind::Comment,
             "processing-instruction()" => Kind::Pi,
+            "namespace-node()" => Kind::NamespaceNode,
             "empty-sequence()" if min == 1 && max == 1 => {
                 return Ok(Self {
                     kind: Kind::Empty,
@@ -267,6 +269,7 @@ impl SequenceType {
             (Kind::Text, Item::Node(n)) => n.is_text(),
             (Kind::Comment, Item::Node(n)) => n.is_comment(),
             (Kind::Pi, Item::Node(n)) => n.is_pi(),
+            (Kind::NamespaceNode, Item::Node(n)) => n.is_namespace(),
             (Kind::DerivedString(target), Item::DerivedString(actual, _)) => {
                 actual.subtype_of(*target)
             }

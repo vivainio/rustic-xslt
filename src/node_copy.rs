@@ -165,7 +165,7 @@ pub(crate) fn copy_of<'a>(
             out.push(item);
             continue;
         };
-        if node.is_attribute() {
+        if node.is_attribute() || node.is_namespace() {
             out.push(Item::Node(node.detached()));
             continue;
         }
@@ -216,7 +216,7 @@ pub(crate) fn snapshot<'a>(
             closes.push(name);
         }
         if let Some(target) = target {
-            if node.is_attribute() {
+            if node.is_attribute() || node.is_namespace() {
                 // The attribute's own element is the leaf; copy it shallowly.
                 let name = open_element(target, parent_scope.as_ref(), &mut xml);
                 xml.push_str("/>");
@@ -244,7 +244,18 @@ pub(crate) fn snapshot<'a>(
             out.push(Item::Node(cursor));
             continue;
         }
-        let leaf = if node.is_attribute() {
+        let leaf = if node.is_namespace() {
+            let prefix = node.name().1;
+            cursor
+                .children()
+                .find(|n| n.is_element())
+                .and_then(|element| {
+                    element
+                        .namespace_nodes()
+                        .into_iter()
+                        .find(|n| n.name().1 == prefix)
+                })
+        } else if node.is_attribute() {
             // The attribute's element is the last copied level.
             let (uri, local) = node.name();
             cursor
