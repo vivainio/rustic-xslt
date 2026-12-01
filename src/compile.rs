@@ -2177,6 +2177,39 @@ fn body(
                             body(n, depth + 1, false)?,
                         ));
                     }
+                    "source-document" => {
+                        // Without streaming this is `for-each` over `doc(href)`. A streamable
+                        // body is simply evaluated on the loaded tree.
+                        attrs(
+                            n,
+                            &[
+                                "href",
+                                "streamable",
+                                "validation",
+                                "type",
+                                "use-accumulators",
+                            ],
+                        )?;
+                        let parts = avt(n, required(n, "href")?)?;
+                        let href = if parts.is_empty() {
+                            Expr::String(String::new())
+                        } else {
+                            Expr::Call(
+                                "string-join".into(),
+                                vec![Expr::Sequence(parts), Expr::String(String::new())],
+                            )
+                        };
+                        // The wrapper carries the static base URI that resolves relative hrefs.
+                        let document = Expr::LookupContext(
+                            Box::new(Expr::Call("doc".into(), vec![href])),
+                            namespaces(n).clone(),
+                        );
+                        out.push(Instruction::ForEach(
+                            document,
+                            vec![],
+                            body(n, depth + 1, false)?,
+                        ));
+                    }
                     "for-each-group" => {
                         // These attributes belonged to an earlier draft and are
                         // not part of the XSLT 3.0 instruction.

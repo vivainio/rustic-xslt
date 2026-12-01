@@ -494,7 +494,7 @@ def run_case(case, base, registry, driver, suite_root=None):
     check_attrs(result, [])
     for a in result:
         preflight(a)
-    request = {"source": "", "params": {}}
+    request = {"source": "", "params": {}, "resourceRoot": str(suite_root or base)}
     if MAX_STEPS:
         request["maxSteps"] = MAX_STEPS
     for env in children(case, "environment"):

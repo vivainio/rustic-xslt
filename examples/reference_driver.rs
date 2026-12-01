@@ -42,6 +42,30 @@ fn parameter(value: &Value) -> Result<ParameterValue, Diagnostic> {
         _ => return Err(invalid()),
     })
 }
+/// Read a `file:` URI only if it resolves to a file inside `root`.
+fn confined_file(root: Option<&std::path::Path>, href: &str) -> Option<String> {
+    let root = root?;
+    let path = href.strip_prefix("file://")?;
+    if path.contains(['?', '#']) {
+        return None;
+    }
+    let mut bytes = Vec::new();
+    let mut input = path.bytes();
+    while let Some(b) = input.next() {
+        if b == b'%' {
+            let hi = (input.next()? as char).to_digit(16)?;
+            let lo = (input.next()? as char).to_digit(16)?;
+            bytes.push((hi * 16 + lo) as u8);
+        } else {
+            bytes.push(b);
+        }
+    }
+    let resolved = std::fs::canonicalize(String::from_utf8(bytes).ok()?).ok()?;
+    resolved
+        .starts_with(root)
+        .then(|| std::fs::read_to_string(resolved).ok())
+        .flatten()
+}
 fn run(req: Value) -> Value {
     let string = |key| req.get(key).and_then(Value::as_str).unwrap_or("");
     let resources: std::sync::Arc<std::collections::BTreeMap<String, String>> = std::sync::Arc::new(
@@ -117,9 +141,17 @@ fn run(req: Value) -> Value {
     if string("operation") == "compile" {
         return json!({"diagnostics":[]});
     }
+    // Development-only: allow reading files below one directory (the suite checkout).
+    let root = req
+        .get("resourceRoot")
+        .and_then(Value::as_str)
+        .and_then(|r| std::fs::canonicalize(r).ok());
     let mut options = TransformOptions {
         resolver: Some(rust_xslt::ResourceResolver::new(move |href| {
-            resources.get(href).cloned().ok_or_else(|| Diagnostic {
+            if let Some(text) = resources.get(href) {
+                return Ok(text.clone());
+            }
+            confined_file(root.as_deref(), href).ok_or_else(|| Diagnostic {
                 code: "FODC0002".into(),
                 message: format!("resource not found: {href}"),
                 phase: "run",
