@@ -42,17 +42,28 @@ The Rust test suite (`cargo test --all-features`) passes.
 - Errors surface as diagnostics and are never reported as a valid document.
   Pipelines can opt in to rejecting inputs that match no schema rule.
 
-## Not re-verified since the later engine changes
+## Re-verified after the conformance work
 
-After this report the engine gained namespace nodes, static parameters, shadow attributes,
-`xsl:merge`, deeper function recursion and stable document order. The external probes below have
-not been re-run since.
+After the engine gained namespace nodes, static parameters, shadow attributes, `xsl:merge`,
+`fn:serialize`, deeper function recursion and stable document order, the external probes were
+re-run against the pinned checkouts (SchXslt2 `bd196454`, DocBook xslTNG 2.8.4, Peppol `5df0eff`,
+NEMSIS `17e66ed7`, HL7 C-CDA 2.1 `6d3ed96`, HL7 CDA Examples `76619b2`) with SaxonC cross-checks:
 
-## Not re-verified at this checkpoint
+| Probe | Result |
+| --- | --- |
+| Inventory/typical SchXslt2 fixtures (`schematron.py`) | 17 pass, 1 documented limitation, same as before |
+| DocBook xslTNG glossary Schematron (`docbook_schematron.py`) | 29 pass, 0 fail |
+| Peppol BIS invoice (`peppol.py`) | upstream example fires 39 rules, no failures; mutated invoice reports `PEPPOL-EN16931-R001` |
+| NEMSIS demographics, ISO compiler (`reference_nemsis.py`) | all samples agree with SaxonC; known `path()` limitation unchanged |
+| HL7 C-CDA 2.1 (`reference_ccda.py`) | 172 rules fired; expected failure IDs; warnings phase 169 rules, 53 findings |
+| HL7 CDA Examples 3.0 / 4.0, errors phase | 3,675 / 3,400 rules fired, 4 failures each, agree with SaxonC |
+| HL7 CDA Examples 3.0 warnings phase | 2,501 rules fired, 1,423 failures |
+| Fixed-ISO vs SchXslt2 comparison (`compare_cda_compilers.py`) | 137 documents, 1,436 findings, no differences |
 
-The external probes need checkouts under `/tmp/xslt-workloads` (SchXslt2, DocBook,
-HL7 examples, ISO compiler, SaxonC), which are not present now. Re-run them via
-`tools/workloads/README.md` before quoting numbers.
+The DocBook xslTNG stylesheet stages (`run.py`) are unchanged in count (2 pass, 1 degraded,
+1 unverified, 10 blocked), but the blocked stages now stop later: where they failed on
+`namespace-node()` they now need `fn:random-number-generator`, and the full stylesheet needs a
+`debug` stylesheet variable. Not re-run: the CEN/CII examples and NIEM probes.
 
 ## Decision
 
