@@ -412,6 +412,10 @@
     ],
     [
       "accumulator",
+      "accumulator-050"
+    ],
+    [
+      "accumulator",
       "accumulator-052a"
     ],
     [
@@ -8408,6 +8412,10 @@
     ],
     [
       "function",
+      "function-1035"
+    ],
+    [
+      "function",
       "function-1101"
     ],
     [
@@ -8461,6 +8469,10 @@
     [
       "function",
       "function-2108"
+    ],
+    [
+      "function",
+      "function-2109"
     ],
     [
       "function-available",
@@ -8613,6 +8625,10 @@
     [
       "higher-order-functions",
       "higher-order-functions-064"
+    ],
+    [
+      "higher-order-functions",
+      "higher-order-functions-068"
     ],
     [
       "higher-order-functions",
@@ -19536,6 +19552,10 @@
     ],
     [
       "result-document",
+      "result-document-0285"
+    ],
+    [
+      "result-document",
       "result-document-0286"
     ],
     [
@@ -20288,6 +20308,114 @@
     ],
     [
       "seqtor",
+      "seqtor-001"
+    ],
+    [
+      "seqtor",
+      "seqtor-002"
+    ],
+    [
+      "seqtor",
+      "seqtor-003"
+    ],
+    [
+      "seqtor",
+      "seqtor-004"
+    ],
+    [
+      "seqtor",
+      "seqtor-005"
+    ],
+    [
+      "seqtor",
+      "seqtor-006"
+    ],
+    [
+      "seqtor",
+      "seqtor-007"
+    ],
+    [
+      "seqtor",
+      "seqtor-018"
+    ],
+    [
+      "seqtor",
+      "seqtor-019"
+    ],
+    [
+      "seqtor",
+      "seqtor-020"
+    ],
+    [
+      "seqtor",
+      "seqtor-027"
+    ],
+    [
+      "seqtor",
+      "seqtor-028"
+    ],
+    [
+      "seqtor",
+      "seqtor-029"
+    ],
+    [
+      "seqtor",
+      "seqtor-031"
+    ],
+    [
+      "seqtor",
+      "seqtor-033"
+    ],
+    [
+      "seqtor",
+      "seqtor-034"
+    ],
+    [
+      "seqtor",
+      "seqtor-035"
+    ],
+    [
+      "seqtor",
+      "seqtor-036a"
+    ],
+    [
+      "seqtor",
+      "seqtor-036b"
+    ],
+    [
+      "seqtor",
+      "seqtor-036c"
+    ],
+    [
+      "seqtor",
+      "seqtor-036d"
+    ],
+    [
+      "seqtor",
+      "seqtor-036e"
+    ],
+    [
+      "seqtor",
+      "seqtor-037a"
+    ],
+    [
+      "seqtor",
+      "seqtor-037b"
+    ],
+    [
+      "seqtor",
+      "seqtor-037c"
+    ],
+    [
+      "seqtor",
+      "seqtor-037d"
+    ],
+    [
+      "seqtor",
+      "seqtor-037e"
+    ],
+    [
+      "seqtor",
       "seqtor-038b"
     ],
     [
@@ -20341,6 +20469,34 @@
     [
       "seqtor",
       "seqtor-042"
+    ],
+    [
+      "seqtor",
+      "seqtor-043a"
+    ],
+    [
+      "seqtor",
+      "seqtor-043c"
+    ],
+    [
+      "seqtor",
+      "seqtor-043d"
+    ],
+    [
+      "seqtor",
+      "seqtor-043e"
+    ],
+    [
+      "seqtor",
+      "seqtor-043g"
+    ],
+    [
+      "seqtor",
+      "seqtor-043i"
+    ],
+    [
+      "seqtor",
+      "seqtor-101"
     ],
     [
       "sequence",

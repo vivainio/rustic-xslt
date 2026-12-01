@@ -36,9 +36,9 @@ The `unicode-90` and `regex-classes` sets enumerate every code point and current
 The gate fails for missing or regressed baseline cases. Other failures and
 harness errors are still named and counted, never reclassified as passes.
 The current gate covers 13,021 cases (every set except `unicode-90` and `regex-classes`)
-and contains 5,848 passing cases; the rest are 1,265 engine failures, 1,202 harness
+and contains 5,887 passing cases; the rest are 1,317 engine failures, 1,111 harness
 errors and 4,706 processor-profile exclusions. Do not present the
-5,848 cases as an applicable-suite pass rate. The runner evaluates spec
+5,887 cases as an applicable-suite pass rate. The runner evaluates spec
 dependencies against an XSLT 3.0 processor; three XSLT 2.0-only pattern
 cases formerly in the gate remain covered by the Rust pattern syntax test.
 
