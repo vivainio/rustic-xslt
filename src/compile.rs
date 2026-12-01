@@ -2177,6 +2177,30 @@ fn body(
                             body(n, depth + 1, false)?,
                         ));
                     }
+                    "fork" => {
+                        // Without streaming, every branch is evaluated against the same focus and the
+                        // results are concatenated in order.
+                        attrs(n, &[])?;
+                        for branch in n.children() {
+                            let bad = if branch.is_element() {
+                                !(branch.tag_name().namespace() == Some(XSL)
+                                    && matches!(
+                                        branch.tag_name().name(),
+                                        "sequence" | "for-each-group" | "fallback"
+                                    ))
+                            } else {
+                                branch.is_text() && !xml_space(branch.text().unwrap_or_default())
+                            };
+                            if bad {
+                                return Err(static_error(
+                                    branch,
+                                    "XTSE0010",
+                                    "xsl:fork may only contain xsl:sequence and xsl:for-each-group",
+                                ));
+                            }
+                        }
+                        out.extend(body(n, depth + 1, false)?);
+                    }
                     "source-document" => {
                         // Without streaming this is `for-each` over `doc(href)`. A streamable
                         // body is simply evaluated on the loaded tree.
