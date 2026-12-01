@@ -1922,6 +1922,7 @@ fn function_arity(name: &str) -> Option<(usize, usize)> {
         "format-number" => (2, 3),
         "parse-json" | "json-to-xml" | "xml-to-json" => (1, 2),
         "copy-of" | "snapshot" => (0, 1),
+        "serialize" => (1, 2),
         "available-system-properties" => (0, 0),
         "format-integer" => (2, 3),
         "id" | "element-with-id" => (1, 2),
@@ -5025,6 +5026,11 @@ fn function<'a>(
             .iter()
             .map(|n| crate::qname::AtomicQName::new(xsl, &format!("xsl:{n}")).map(Item::QName))
             .collect();
+    }
+    if name == "serialize" {
+        let text = crate::serialize_fn::serialize(&args[0], args.get(1))?;
+        budget.charge(text.len())?;
+        return Ok(vec![Item::String(text)]);
     }
     if name == "xml-to-json" {
         let node = match args[0].as_slice() {

@@ -551,12 +551,12 @@ fn bad_xml(message: impl Into<String>) -> Diagnostic {
 }
 
 /// Encode text as a JSON string body. The solidus is always escaped, as `fn:xml-to-json` requires.
-fn json_escape(text: &str, out: &mut String) {
+pub(crate) fn json_escape(text: &str, out: &mut String, solidus: bool) {
     for c in text.chars() {
         match c {
             '"' => out.push_str("\\\""),
             '\\' => out.push_str("\\\\"),
-            '/' => out.push_str("\\/"),
+            '/' if solidus => out.push_str("\\/"),
             '\u{8}' => out.push_str("\\b"),
             '\u{c}' => out.push_str("\\f"),
             '\n' => out.push_str("\\n"),
@@ -575,7 +575,7 @@ fn json_pre_escaped(text: &str, out: &mut String) -> Result<(), Diagnostic> {
     let mut chars = text.chars();
     while let Some(c) = chars.next() {
         if c != '\\' {
-            json_escape(&c.to_string(), out);
+            json_escape(&c.to_string(), out, true);
             continue;
         }
         out.push('\\');
@@ -728,7 +728,7 @@ impl XmlWriter {
                     if escaped {
                         json_pre_escaped(&key, &mut text)?;
                     } else {
-                        json_escape(&key, &mut text);
+                        json_escape(&key, &mut text, true);
                     }
                     let identity = if escaped {
                         json_unescape(&key)
@@ -772,7 +772,7 @@ impl XmlWriter {
                 if flag(node, "escaped")? {
                     json_pre_escaped(&text, out)?;
                 } else {
-                    json_escape(&text, out);
+                    json_escape(&text, out, true);
                 }
                 out.push('"');
             }

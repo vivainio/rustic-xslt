@@ -88,7 +88,7 @@ enum Work<'a> {
 
 /// Write the node and its descendants without recursion. The outermost element declares
 /// every in-scope namespace; descendants declare only what differs from their parent.
-fn write(node: XNode<'_>, out: &mut String) {
+pub(crate) fn write(node: XNode<'_>, out: &mut String) {
     let mut work = vec![Work::Open(node, None)];
     while let Some(next) = work.pop() {
         let (current, parent) = match next {

@@ -23,6 +23,7 @@ mod regex_functions;
 mod result;
 mod runtime;
 mod seqtype;
+mod serialize_fn;
 mod sort;
 mod stream;
 mod string_functions;
