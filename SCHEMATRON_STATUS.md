@@ -66,12 +66,15 @@ NEMSIS `17e66ed7`, HL7 C-CDA 2.1 `6d3ed96`, HL7 CDA Examples `76619b2`) with Sax
 | Peppol scaling (`reference_peppol_scale.py`) | 12 pass, 0 fail |
 
 The DocBook xslTNG stylesheet stages (`run.py`) improved a lot: at the start of the conformance work
-2 stages passed or ran and 10 were blocked; now 2 pass, 1 is degraded (XInclude extension) and 9 run
-to completion (no output oracle), and only the full `docbook.xsl` is blocked, on `fn:transform`
-(a nested transformation driven by an options map). Reaching that point needed namespace nodes,
-`fn:random-number-generator`, `fn:parse-xml`, static variables visible across modules in document
-order, `xsl:import` after `xsl:include` and inside included modules, body-valued `xsl:iterate`
-parameters, and `processing-instruction(name)` sequence types.
+2 stages passed or ran and 10 were blocked; now 2 pass, 1 is degraded (XInclude extension) and 10
+run to completion (no output oracle) including the **full `docbook.xsl`**, which transforms the
+sample article and a richer document (sections, lists, links, a table, code and notes) into
+XHTML through its whole `fn:transform` pipeline. Getting there needed namespace nodes,
+`fn:transform`, `fn:random-number-generator`, `fn:parse-xml`, static variables visible across
+modules in document order, `xsl:import` after `xsl:include` and inside included modules, body-valued
+`xsl:iterate` parameters and `processing-instruction(name)` sequence types. The runner fetches the
+published `templates.xml` and generated localizations (`tools/workloads/fetch_docbook.py`). There is
+still no output oracle for the full stylesheet, so the output was checked by inspection.
 
 ## Decision
 
