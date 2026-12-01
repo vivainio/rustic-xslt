@@ -15,6 +15,10 @@ if not source.is_dir():
     parser.error('source checkout has no src/main/xslt directory')
 base = 'https://cdn.docbook.org/release/xsltng/2.8.4/release/xslt/'
 paths = sorted({p.relative_to(source).as_posix() for p in source.rglob('*.xsl')} | {'param.xsl', 'VERSION.xsl'})
+# Data files the stylesheets load at run time: templates.xml and the generated localizations
+# (the source tree only has the pre-build locale format).
+paths += sorted({p.relative_to(source).as_posix() for p in source.rglob('*.xml')})
+paths += sorted({'locale/' + p.name for p in (args.source / 'src/main/locale').glob('*.xml')})
 
 
 def fetch(path):
@@ -33,4 +37,4 @@ def fetch(path):
 
 with ThreadPoolExecutor(max_workers=8) as pool:
     missing = [p for p in pool.map(fetch, paths) if p]
-print(f'Fetched {len(paths) - len(missing)} published modules; absent in release: {", ".join(missing) or "none"}')
+print(f'Fetched {len(paths) - len(missing)} published modules and data files; absent in release: {", ".join(missing) or "none"}')

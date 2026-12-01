@@ -19,7 +19,8 @@ def revision(path):
 
 
 def resources(path):
-    return {p.resolve().as_uri(): p.read_text() for p in path.rglob('*.xsl')}
+    # Stylesheet modules plus data files they load at run time, such as templates.xml.
+    return {p.resolve().as_uri(): p.read_text() for pattern in ('*.xsl', '*.xml') for p in path.rglob(pattern)}
 
 
 def invoke(driver, stylesheet, source, modules, source_uri=None, params=None, max_steps=None, timeout=120):

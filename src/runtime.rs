@@ -1129,6 +1129,13 @@ pub(crate) fn parameter_value<'a>(value: &crate::ParameterValue) -> Result<Value
         P::Decimal(s) => vec![Item::Number(Number::cast("decimal", s)?)],
         P::Double(n) => vec![Item::Number(Number::Double(*n))],
         P::Float(n) => vec![Item::Number(Number::Float(*n))],
+        P::Sequence(members) => {
+            let mut items = vec![];
+            for member in members {
+                items.extend(parameter_value(member)?);
+            }
+            items
+        }
     })
 }
 fn insert_parameter<'a>(

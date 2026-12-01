@@ -124,6 +124,33 @@ fn strip_comments(source: &str) -> std::borrow::Cow<'_, str> {
     }
     out.into()
 }
+/// A short description of an item for diagnostics.
+fn item_label(item: &Item<'_>) -> String {
+    match item {
+        Item::Node(node) => {
+            let kind = if node.is_document() {
+                "document node"
+            } else if node.is_element() {
+                "element"
+            } else if node.is_attribute() {
+                "attribute"
+            } else if node.is_namespace() {
+                "namespace node"
+            } else {
+                "node"
+            };
+            kind.to_owned()
+        }
+        Item::Map(_) => "map".into(),
+        Item::Array(_) => "array".into(),
+        Item::Function(_) => "function".into(),
+        Item::Boolean(_) => "xs:boolean".into(),
+        Item::String(_) => "xs:string".into(),
+        Item::Untyped(_) => "xs:untypedAtomic".into(),
+        Item::Number(_) => "a number".into(),
+        _ => "an atomic value".into(),
+    }
+}
 impl SequenceType {
     pub fn parse(source: &str, namespaces: &BTreeMap<String, String>) -> Result<Self, Diagnostic> {
         let uncommented = strip_comments(source);
@@ -386,10 +413,26 @@ impl SequenceType {
             && value.iter().all(|i| self.item_matches(i))
     }
     pub fn convert<'a>(&self, value: Value<'a>, code: &str) -> Result<Value<'a>, Diagnostic> {
+        let count = value.len();
+        let first = value.first().map(item_label);
         let failure = || {
             Diagnostic::new(
                 code,
-                "value does not match its declared sequence type",
+                format!(
+                    "value does not match its declared sequence type: expected {:?} ({}..{}), got {} item(s){}",
+                    self.kind,
+                    self.min,
+                    if self.max == usize::MAX {
+                        "n".to_owned()
+                    } else {
+                        self.max.to_string()
+                    },
+                    count,
+                    first
+                        .as_ref()
+                        .map(|label| format!(" starting with {label}"))
+                        .unwrap_or_default(),
+                ),
                 "run",
             )
         };

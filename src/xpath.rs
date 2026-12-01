@@ -393,6 +393,7 @@ fn base_sensitive(name: &str) -> bool {
             | "doc"
             | "doc-available"
             | "document"
+            | "transform"
     )
 }
 pub(crate) type DecimalFormats = std::sync::Arc<BTreeMap<String, crate::format_number::Format>>;
@@ -1939,6 +1940,7 @@ fn function_arity(name: &str) -> Option<(usize, usize)> {
         "parse-json" | "json-to-xml" | "xml-to-json" => (1, 2),
         "copy-of" | "snapshot" => (0, 1),
         "serialize" => (1, 2),
+        "transform" => (1, 1),
         "current-output-uri" => (0, 0),
         "parse-xml" => (1, 1),
         "random-number-generator" => (0, 1),
@@ -3579,6 +3581,19 @@ fn call_named<'a>(
             .clone()
             .ok_or_else(|| err("FOJS0001", "json-to-xml requires a transformation context"))?;
         runtime.trees.construct(xml, None, "XPTY0004")?
+    } else if name == "transform" {
+        let runtime = vars
+            .runtime
+            .clone()
+            .ok_or_else(|| err("FOXT0002", "transform requires a transformation context"))?;
+        let base = match vars.get(STATIC_BASE_URI).map(Vec::as_slice) {
+            Some([Item::AnyUri(base)]) => Some(base.clone()),
+            _ => None,
+        };
+        let result =
+            crate::transform_fn::transform(&args[0], &runtime, base.as_deref(), budget.remaining)?;
+        budget.charge(1024)?;
+        result
     } else if name == "parse-xml" {
         let text = match args[0].as_slice() {
             [] => return Ok(vec![]),
@@ -3671,26 +3686,32 @@ fn load_document<'a>(
     if let Some(document) = vars.get(&document_key(uri)) {
         return Ok(document.clone());
     }
-    let runtime = vars
-        .runtime
-        .clone()
-        .ok_or_else(|| err("FODC0002", "the document could not be loaded"))?;
+    let runtime = vars.runtime.clone().ok_or_else(|| {
+        err(
+            "FODC0002",
+            format!("the document could not be loaded: {uri}"),
+        )
+    })?;
     if let Some(document) = runtime.documents.borrow().get(uri) {
         return Ok(document.clone());
     }
     let text = match runtime.sheet.stylesheet_sources.get(uri) {
         Some(text) => text.clone(),
         None => {
-            let resolver = runtime
-                .options
-                .resolver
-                .as_ref()
-                .ok_or_else(|| err("FODC0002", "the document could not be loaded"))?;
+            let resolver = runtime.options.resolver.as_ref().ok_or_else(|| {
+                err(
+                    "FODC0002",
+                    format!("the document could not be loaded: {uri}"),
+                )
+            })?;
             (resolver.0)(uri).map_err(|error| {
                 if error.code == "XPDY0130" {
                     error
                 } else {
-                    err("FODC0002", "the document could not be loaded")
+                    err(
+                        "FODC0002",
+                        format!("the document could not be loaded: {uri}"),
+                    )
                 }
             })?
         }
@@ -3703,7 +3724,13 @@ fn load_document<'a>(
             if error.code == "XPDY0130" {
                 error
             } else {
-                err("FODC0002", "the document could not be loaded")
+                err(
+                    "FODC0002",
+                    format!(
+                        "the document could not be loaded: {uri} ({})",
+                        error.message
+                    ),
+                )
             }
         })?;
     runtime

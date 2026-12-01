@@ -30,6 +30,7 @@ mod stream;
 mod string_functions;
 mod string_type;
 mod temporal;
+mod transform_fn;
 mod trees;
 mod unicode_blocks;
 mod uri_resolution;
@@ -103,6 +104,8 @@ pub enum ParameterValue {
     Decimal(String),
     Double(f64),
     Float(f32),
+    /// A sequence of atomic values; the members are concatenated in order.
+    Sequence(Vec<ParameterValue>),
 }
 impl From<String> for ParameterValue {
     fn from(value: String) -> Self {
