@@ -390,6 +390,12 @@ fn collect(e: Expr, out: &mut Vec<Parts>) -> Result<(), Diagnostic> {
             }
             Ok(())
         }
+        // Only id(), key(), doc(), element-with-id(), root() and variables may begin a pattern.
+        Expr::Call(name, _) => Err(Diagnostic::new(
+            "XTSE0340",
+            format!("function {name} cannot be used at the start of a pattern"),
+            "compile",
+        )),
         _ => Err(unsupported()),
     }
 }

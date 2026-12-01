@@ -14,6 +14,7 @@ mod json;
 mod maps;
 mod mode;
 mod node;
+mod node_copy;
 mod number;
 mod numbering;
 mod pattern;

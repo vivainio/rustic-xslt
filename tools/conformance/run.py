@@ -5,6 +5,7 @@ Missing setup/assertion support is a harness_error, never a passing/hidden case.
 Engine gaps are failures. Profile exclusions are named and counted separately.
 """
 import argparse
+import time
 import codecs
 from collections import Counter
 import json
@@ -619,6 +620,7 @@ def main():
                 if (name, case.get("name")) in skip:
                     skipped += 1
                     continue
+                started = time.monotonic()
                 try:
                     dependencies(test_set)
                     status, reason = run_case(case, path.parent, local, driver, args.suite)
@@ -626,7 +628,8 @@ def main():
                     status, reason = "profile_excluded", str(e)
                 except (HarnessError, OSError, ET.ParseError) as e:
                     status, reason = "harness_error", str(e)
-                rows.append({"set": name, "case": case.get("name"), "status": status, "reason": reason})
+                rows.append({"set": name, "case": case.get("name"), "status": status, "reason": reason,
+                             "seconds": round(time.monotonic() - started, 2)})
             print(name, dict(Counter(r["status"] for r in rows if r["set"] == name)), flush=True)
     finally:
         driver.close()

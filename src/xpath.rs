@@ -1846,6 +1846,7 @@ fn xslt_function(name: &str) -> bool {
             | "key"
             | "document"
             | "system-property"
+            | "available-system-properties"
             | "element-available"
             | "function-available"
             | "type-available"
@@ -1914,6 +1915,8 @@ fn function_arity(name: &str) -> Option<(usize, usize)> {
         "fold-left" | "fold-right" | "for-each-pair" => (3, 3),
         "format-number" => (2, 3),
         "parse-json" | "json-to-xml" | "xml-to-json" => (1, 2),
+        "copy-of" | "snapshot" => (0, 1),
+        "available-system-properties" => (0, 0),
         "format-integer" => (2, 3),
         "id" | "element-with-id" => (1, 2),
         "unparsed-entity-uri" | "unparsed-entity-public-id" => (1, 2),
@@ -3510,6 +3513,24 @@ fn call_named<'a>(
             .clone()
             .ok_or_else(|| err("FOJS0001", "json-to-xml requires a transformation context"))?;
         runtime.trees.construct(xml, None, "XPTY0004")?
+    } else if matches!(name, "copy-of" | "snapshot") {
+        let items = match args.into_iter().next() {
+            Some(items) => items,
+            None => match &focus.item {
+                Item::Absent => return Err(err("XPDY0002", "the context item is absent")),
+                item => vec![item.clone()],
+            },
+        };
+        let runtime = vars
+            .runtime
+            .clone()
+            .ok_or_else(|| err("XPDY0002", "no transformation context"))?;
+        let mut charge = |n: usize| budget.charge(n);
+        if name == "copy-of" {
+            crate::node_copy::copy_of(&runtime.trees, items, &mut charge)?
+        } else {
+            crate::node_copy::snapshot(&runtime.trees, items, &mut charge)?
+        }
     } else if name == "document" {
         evaluate_document(&args, vars, budget, backwards)?
     } else if name == "regex-group" {
@@ -4935,6 +4956,28 @@ fn function<'a>(
     budget: &mut Budget,
     backwards: bool,
 ) -> Result<Value<'a>, Diagnostic> {
+    if name == "available-system-properties" {
+        const NAMES: [&str; 13] = [
+            "version",
+            "vendor",
+            "vendor-url",
+            "product-name",
+            "product-version",
+            "is-schema-aware",
+            "supports-serialization",
+            "supports-backwards-compatibility",
+            "supports-namespace-axis",
+            "supports-streaming",
+            "supports-dynamic-evaluation",
+            "xpath-version",
+            "xsd-version",
+        ];
+        let xsl = "http://www.w3.org/1999/XSL/Transform";
+        return NAMES
+            .iter()
+            .map(|n| crate::qname::AtomicQName::new(xsl, &format!("xsl:{n}")).map(Item::QName))
+            .collect();
+    }
     if name == "xml-to-json" {
         let node = match args[0].as_slice() {
             [] => return Ok(vec![]),
