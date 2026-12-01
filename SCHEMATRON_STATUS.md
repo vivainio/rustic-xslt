@@ -60,10 +60,13 @@ NEMSIS `17e66ed7`, HL7 C-CDA 2.1 `6d3ed96`, HL7 CDA Examples `76619b2`) with Sax
 | HL7 CDA Examples 3.0 warnings phase | 2,501 rules fired, 1,423 failures |
 | Fixed-ISO vs SchXslt2 comparison (`compare_cda_compilers.py`) | 137 documents, 1,436 findings, no differences |
 
-The DocBook xslTNG stylesheet stages (`run.py`) are unchanged in count (2 pass, 1 degraded,
-1 unverified, 10 blocked), but the blocked stages now stop later: where they failed on
-`namespace-node()` they now need `fn:random-number-generator`, and the full stylesheet needs a
-`debug` stylesheet variable. Not re-run: the CEN/CII examples and NIEM probes.
+The DocBook xslTNG stylesheet stages (`run.py`) improved a lot: at the start of the conformance work
+2 stages passed or ran and 10 were blocked; now 2 pass, 1 is degraded (XInclude extension) and 9 run
+to completion (no output oracle), and only the full `docbook.xsl` is blocked, on `fn:transform`
+(a nested transformation driven by an options map). Reaching that point needed namespace nodes,
+`fn:random-number-generator`, `fn:parse-xml`, static variables visible across modules in document
+order, `xsl:import` after `xsl:include` and inside included modules, body-valued `xsl:iterate`
+parameters, and `processing-instruction(name)` sequence types. Not re-run: the CEN/CII and NIEM probes.
 
 ## Decision
 
