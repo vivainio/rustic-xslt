@@ -5836,11 +5836,63 @@
     ],
     [
       "error",
+      "error-0010ag"
+    ],
+    [
+      "error",
+      "error-0010ah"
+    ],
+    [
+      "error",
+      "error-0010ai"
+    ],
+    [
+      "error",
+      "error-0010aj"
+    ],
+    [
+      "error",
+      "error-0010al"
+    ],
+    [
+      "error",
+      "error-0010am"
+    ],
+    [
+      "error",
       "error-0010an"
     ],
     [
       "error",
+      "error-0010at"
+    ],
+    [
+      "error",
+      "error-0010ay"
+    ],
+    [
+      "error",
       "error-0010az"
+    ],
+    [
+      "error",
+      "error-0010b"
+    ],
+    [
+      "error",
+      "error-0010d"
+    ],
+    [
+      "error",
+      "error-0010e"
+    ],
+    [
+      "error",
+      "error-0010f"
+    ],
+    [
+      "error",
+      "error-0010h"
     ],
     [
       "error",
@@ -5944,6 +5996,10 @@
     ],
     [
       "error",
+      "error-0110a"
+    ],
+    [
+      "error",
       "error-0150a"
     ],
     [
@@ -5961,6 +6017,42 @@
     [
       "error",
       "error-0150e"
+    ],
+    [
+      "error",
+      "error-0165a"
+    ],
+    [
+      "error",
+      "error-0165b"
+    ],
+    [
+      "error",
+      "error-0165c"
+    ],
+    [
+      "error",
+      "error-0165d"
+    ],
+    [
+      "error",
+      "error-0165e"
+    ],
+    [
+      "error",
+      "error-0165f"
+    ],
+    [
+      "error",
+      "error-0165g"
+    ],
+    [
+      "error",
+      "error-0165h"
+    ],
+    [
+      "error",
+      "error-0165i"
     ],
     [
       "error",
@@ -9229,6 +9321,10 @@
     [
       "import",
       "import-2102"
+    ],
+    [
+      "import",
+      "import-2103"
     ],
     [
       "import",
@@ -21536,6 +21632,14 @@
     ],
     [
       "sequence",
+      "sequence-0138"
+    ],
+    [
+      "sequence",
+      "sequence-0139"
+    ],
+    [
+      "sequence",
       "sequence-0201"
     ],
     [
@@ -23665,6 +23769,10 @@
     [
       "use-when",
       "use-when-0222"
+    ],
+    [
+      "use-when",
+      "use-when-0227"
     ],
     [
       "use-when",
