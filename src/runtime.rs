@@ -1616,9 +1616,40 @@ fn run_tasks_with_conditionals<'a>(
     while let Some(task) = tasks.pop() {
         budget.tick()?;
         match task {
-            Task::Enter(t, focus, params, depth, mode, rule) => {
+            Task::Enter(t, mut focus, params, depth, mode, rule) => {
                 if depth > limits.max_depth {
                     return Err(limit());
+                }
+                if let Some(declared) = &t.context_item {
+                    use crate::compile::ContextUse;
+                    let present = !matches!(focus.item, Item::Absent);
+                    match declared.usage {
+                        ContextUse::Required if !present => {
+                            return Err(Diagnostic::new(
+                                "XTTE3090",
+                                "the template requires a context item",
+                                "run",
+                            ));
+                        }
+                        ContextUse::Absent => {
+                            focus = Focus {
+                                item: Item::Absent,
+                                position: 0,
+                                size: 0,
+                            };
+                        }
+                        _ => {}
+                    }
+                    if let (Some(ty), true) = (&declared.ty, present)
+                        && !ty.matches(std::slice::from_ref(&focus.item))
+                    {
+                        // No coercion: the caller's context item must already have the type.
+                        return Err(Diagnostic::new(
+                            "XTTE0590",
+                            "the context item does not match the declared xsl:context-item type",
+                            "run",
+                        ));
+                    }
                 }
                 tasks.push(Task::Parameters(
                     t,

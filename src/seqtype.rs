@@ -80,9 +80,53 @@ fn named_node(node: crate::node::XNode<'_>, name: &crate::xpath::Name) -> bool {
     let (uri, local) = node.name();
     uri == name.uri.as_deref() && local == name.local
 }
+/// Drop whitespace around parentheses, so `element ( doc )` reads as `element(doc)`.
+fn tighten_parentheses(source: &str) -> String {
+    let mut out = String::with_capacity(source.len());
+    let mut pending = String::new();
+    for c in source.chars() {
+        if c.is_whitespace() {
+            pending.push(c);
+            continue;
+        }
+        let after_open = out.ends_with('(');
+        if !(pending.is_empty() || c == '(' || c == ')' || after_open) {
+            out.push_str(&pending);
+        }
+        pending.clear();
+        out.push(c);
+    }
+    out
+}
+/// Remove (possibly nested) XPath comments, as in `(: a single :) xs:string`.
+fn strip_comments(source: &str) -> std::borrow::Cow<'_, str> {
+    if !source.contains("(:") {
+        return source.into();
+    }
+    let mut out = String::new();
+    let mut depth = 0usize;
+    let mut chars = source.chars().peekable();
+    while let Some(c) = chars.next() {
+        match (c, chars.peek()) {
+            ('(', Some(':')) => {
+                chars.next();
+                depth += 1;
+            }
+            (':', Some(')')) if depth > 0 => {
+                chars.next();
+                depth -= 1;
+            }
+            _ if depth > 0 => {}
+            _ => out.push(c),
+        }
+    }
+    out.into()
+}
 impl SequenceType {
     pub fn parse(source: &str, namespaces: &BTreeMap<String, String>) -> Result<Self, Diagnostic> {
-        let source = source.trim();
+        let uncommented = strip_comments(source);
+        let tight = tighten_parentheses(uncommented.trim());
+        let source = tight.as_str();
         let mut base = source;
         let (min, max) = match source.chars().last() {
             Some('?') => {

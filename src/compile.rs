@@ -218,8 +218,22 @@ pub(crate) struct Binding {
     pub tunnel: bool,
     pub ty: Option<crate::seqtype::SequenceType>,
 }
+/// How a template treats its context item (`xsl:context-item`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum ContextUse {
+    Required,
+    Optional,
+    Absent,
+}
+/// `xsl:context-item`: the item type the caller must supply, and whether one is required.
+#[derive(Debug)]
+pub(crate) struct ContextItem {
+    pub ty: Option<crate::seqtype::SequenceType>,
+    pub usage: ContextUse,
+}
 #[derive(Debug)]
 pub(crate) struct Template {
+    pub context_item: Option<Box<ContextItem>>,
     pub pattern: Option<Vec<crate::pattern::Branch>>,
     pub modes: Vec<String>,
     pub priority: Option<f64>,
@@ -1235,6 +1249,14 @@ fn space_rules(n: Node<'_, '_>, strip: bool) -> Result<Vec<crate::whitespace::Ru
     }
     Ok(rules)
 }
+/// Whether an `xsl:param` or `xsl:context-item` element follows this node among its siblings.
+fn declarations_follow(node: Node<'_, '_>) -> bool {
+    node.next_siblings().skip(1).any(|s| {
+        s.is_element()
+            && s.tag_name().namespace() == Some(XSL)
+            && matches!(s.tag_name().name(), "param" | "context-item")
+    })
+}
 fn body(
     parent: Node<'_, '_>,
     depth: usize,
@@ -1247,6 +1269,10 @@ fn body(
     for n in parent.children() {
         if n.is_text() {
             let t = n.text().unwrap_or_default();
+            // Whitespace before a template's xsl:param/xsl:context-item declarations is not content.
+            if skip_params && xml_space(t) && declarations_follow(n) {
+                continue;
+            }
             if !xml_space(t)
                 || parent
                     .ancestors()
@@ -1273,6 +1299,17 @@ fn body(
             if n.tag_name().namespace() == Some(XSL) {
                 match n.tag_name().name() {
                     "param" if skip_params => continue,
+                    // Declared by `template_context_item`; anywhere else it is misplaced.
+                    "context-item" if skip_params && parent.tag_name().name() == "template" => {
+                        continue;
+                    }
+                    "context-item" => {
+                        return Err(static_error(
+                            n,
+                            "XTSE0010",
+                            "xsl:context-item must be the first child of xsl:template",
+                        ));
+                    }
                     "function" => {
                         return Err(static_error(
                             n,
@@ -3067,10 +3104,16 @@ fn declarations(
                         }
                     }
                 }
+                let context_item = template_context_item(n, p.is_some(), id.is_some())?;
                 let mut params = vec![];
                 let mut content = false;
                 for c in n.children() {
                     if c.is_element()
+                        && c.tag_name().namespace() == Some(XSL)
+                        && c.tag_name().name() == "context-item"
+                    {
+                        // Validated and compiled by `template_context_item`.
+                    } else if c.is_element()
                         && c.tag_name().namespace() == Some(XSL)
                         && c.tag_name().name() == "param"
                     {
@@ -3149,6 +3192,7 @@ fn declarations(
                     }
                 }
                 sheet.templates.push(Template {
+                    context_item,
                     pattern: p,
                     modes,
                     priority,
@@ -3977,6 +4021,109 @@ fn function_expression(
     Ok(tail)
 }
 
+/// Compile the optional `xsl:context-item` that must be the first element child of a template.
+/// Kept out of line so the recursive module compiler's stack frame stays small.
+#[inline(never)]
+fn template_context_item(
+    template: Node<'_, '_>,
+    has_match: bool,
+    has_name: bool,
+) -> Result<Option<Box<ContextItem>>, Diagnostic> {
+    let is_decl = |c: &Node<'_, '_>| {
+        c.is_element()
+            && c.tag_name().namespace() == Some(XSL)
+            && c.tag_name().name() == "context-item"
+    };
+    let mut elements = template.children().filter(|c| c.is_element());
+    let first = elements.next();
+    if elements.any(|c| is_decl(&c)) {
+        return Err(static_error(
+            template,
+            "XTSE0010",
+            "xsl:context-item must be the first child of xsl:template",
+        ));
+    }
+    let Some(decl) = first.filter(is_decl) else {
+        return Ok(None);
+    };
+    if let Some(extra) = decl
+        .attributes()
+        .find(|a| a.namespace().is_none() && !matches!(a.name(), "as" | "use"))
+    {
+        return Err(static_error(
+            decl,
+            "XTSE0090",
+            format!("invalid xsl:context-item attribute: {}", extra.name()),
+        ));
+    }
+    attrs(decl, &["as", "use"])?;
+    // Only whitespace may precede the declaration.
+    if template
+        .children()
+        .take_while(|c| c != &decl)
+        .any(|c| c.is_text() && !xml_space(c.text().unwrap_or_default()))
+    {
+        return Err(static_error(
+            decl,
+            "XTSE0010",
+            "xsl:context-item must be the first child of xsl:template",
+        ));
+    }
+    if decl
+        .children()
+        .any(|c| c.is_element() || c.is_text() && !xml_space(c.text().unwrap_or_default()))
+    {
+        return Err(static_error(
+            decl,
+            "XTSE0260",
+            "xsl:context-item must be empty",
+        ));
+    }
+    let usage = match decl.attribute("use").map(str::trim) {
+        None | Some("optional") => ContextUse::Optional,
+        Some("required") => ContextUse::Required,
+        Some("absent") => ContextUse::Absent,
+        Some(_) => {
+            return Err(static_error(
+                decl,
+                "XTSE0020",
+                "invalid xsl:context-item use value",
+            ));
+        }
+    };
+    let ty = match decl.attribute("as") {
+        Some(text) => {
+            let ty = crate::seqtype::SequenceType::parse(text, &namespaces(decl))?;
+            // The attribute is an item type: occurrence indicators are not allowed.
+            if (ty.min, ty.max) != (1, 1) {
+                return Err(static_error(
+                    decl,
+                    "XTSE0020",
+                    "xsl:context-item as must be an item type",
+                ));
+            }
+            Some(ty)
+        }
+        None => None,
+    };
+    if usage == ContextUse::Absent && ty.is_some() {
+        return Err(static_error(
+            decl,
+            "XTSE3088",
+            "xsl:context-item with use=\"absent\" cannot have an as attribute",
+        ));
+    }
+    if usage == ContextUse::Absent && has_match && !has_name {
+        // A template that is only reachable by matching always receives a context item.
+        return Err(static_error(
+            decl,
+            "XTSE0020",
+            "use=\"absent\" conflicts with a match pattern",
+        ));
+    }
+    Ok(Some(Box::new(ContextItem { ty, usage })))
+}
+
 fn module_version<'a>(root: Node<'a, '_>) -> Result<&'a str, Diagnostic> {
     let version = if root.tag_name().namespace() != Some(XSL) {
         root.attribute((XSL, "version")).ok_or_else(|| {
@@ -4001,6 +4148,7 @@ fn module_version<'a>(root: Node<'a, '_>) -> Result<&'a str, Diagnostic> {
 
 fn simplified_template(root: Node<'_, '_>, precedence: u32) -> Result<Template, Diagnostic> {
     Ok(Template {
+        context_item: None,
         pattern: Some(crate::pattern::parse(
             "/",
             namespaces(root),
