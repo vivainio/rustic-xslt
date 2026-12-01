@@ -271,7 +271,7 @@ def dependencies(node):
         elif kind == "unicode-version":
             # Run these cases and report the real outcome; no version is excluded.
             pass
-        elif kind == "feature" and value in {"backwards_compatibility", "namespace_axis", "serialization", "XPath_3.1", "dynamic_evaluation"}:
+        elif kind == "feature" and value in {"backwards_compatibility", "namespace_axis", "serialization", "XPath_3.1", "dynamic_evaluation", "higher_order_functions"}:
             if not positive:
                 raise ProfileExcluded(f"requires processor without {value}")
         else:

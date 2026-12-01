@@ -1913,7 +1913,7 @@ fn function_arity(name: &str) -> Option<(usize, usize)> {
         "for-each" | "filter" => (2, 2),
         "fold-left" | "fold-right" | "for-each-pair" => (3, 3),
         "format-number" => (2, 3),
-        "parse-json" => (1, 2),
+        "parse-json" | "json-to-xml" | "xml-to-json" => (1, 2),
         "format-integer" => (2, 3),
         "id" | "element-with-id" => (1, 2),
         "unparsed-entity-uri" | "unparsed-entity-public-id" => (1, 2),
@@ -3485,6 +3485,31 @@ fn call_named<'a>(
         } else {
             document?
         }
+    } else if name == "json-to-xml" {
+        let text = match args[0].as_slice() {
+            [] => return Ok(vec![]),
+            _ => crate::string_functions::string(&args[0], false, backwards)?,
+        };
+        for _ in text.bytes() {
+            budget.tick()?;
+        }
+        let options = match args.get(1) {
+            Some(supplied) => {
+                crate::json::Options::from_map(supplied, true, crate::json::Duplicates::UseFirst)?
+            }
+            None => crate::json::Options {
+                duplicates: crate::json::Duplicates::UseFirst,
+                liberal: false,
+                escape: false,
+            },
+        };
+        let xml = crate::json::to_xml(&text, &options)?;
+        budget.charge(xml.len())?;
+        let runtime = vars
+            .runtime
+            .clone()
+            .ok_or_else(|| err("FOJS0001", "json-to-xml requires a transformation context"))?;
+        runtime.trees.construct(xml, None, "XPTY0004")?
     } else if name == "document" {
         evaluate_document(&args, vars, budget, backwards)?
     } else if name == "regex-group" {
@@ -4910,6 +4935,28 @@ fn function<'a>(
     budget: &mut Budget,
     backwards: bool,
 ) -> Result<Value<'a>, Diagnostic> {
+    if name == "xml-to-json" {
+        let node = match args[0].as_slice() {
+            [] => return Ok(vec![]),
+            [item] => match atomize_node(item) {
+                Some(node) => node,
+                None => return Err(err("XPTY0004", "xml-to-json requires a node")),
+            },
+            _ => return Err(err("XPTY0004", "xml-to-json requires a single node")),
+        };
+        let mut indent = false;
+        if let Some(supplied) = args.get(1) {
+            let map = crate::maps::entries(supplied)?;
+            match map.get(&Item::String("indent".into())).map(Vec::as_slice) {
+                None => {}
+                Some([Item::Boolean(b)]) => indent = *b,
+                Some(_) => return Err(err("XPTY0004", "the indent option must be a boolean")),
+            }
+        }
+        let text = crate::json::from_xml(node, indent)?;
+        budget.charge(text.len())?;
+        return Ok(vec![Item::String(text)]);
+    }
     if name == "error" {
         let code = optional_qname(args.first().map(Vec::as_slice).unwrap_or(&[]))?
             .map_or_else(|| "FOER0000".into(), |name| name.error_code());
@@ -5522,34 +5569,16 @@ fn function<'a>(
         for _ in text.bytes() {
             budget.tick()?;
         }
-        let mut options = crate::json::Options {
-            duplicates: crate::json::Duplicates::UseFirst,
-            liberal: false,
-            escape: false,
+        let options = match args.get(1) {
+            Some(supplied) => {
+                crate::json::Options::from_map(supplied, false, crate::json::Duplicates::UseFirst)?
+            }
+            None => crate::json::Options {
+                duplicates: crate::json::Duplicates::UseFirst,
+                liberal: false,
+                escape: false,
+            },
         };
-        if let Some(supplied) = args.get(1) {
-            let map = crate::maps::entries(supplied)?;
-            if let Some(v) = map.get(&Item::String("liberal".into())) {
-                options.liberal = match v.as_slice() {
-                    [Item::Boolean(b)] => *b,
-                    _ => return Err(err("XPTY0004", "the liberal option must be a boolean")),
-                };
-            }
-            if let Some(v) = map.get(&Item::String("escape".into())) {
-                options.escape = match v.as_slice() {
-                    [Item::Boolean(b)] => *b,
-                    _ => return Err(err("XPTY0004", "the escape option must be a boolean")),
-                };
-            }
-            if let Some(v) = map.get(&Item::String("duplicates".into())) {
-                options.duplicates = match v.as_slice() {
-                    [Item::String(s)] if s == "use-first" => crate::json::Duplicates::UseFirst,
-                    [Item::String(s)] if s == "use-last" => crate::json::Duplicates::UseLast,
-                    [Item::String(s)] if s == "reject" => crate::json::Duplicates::Reject,
-                    _ => return Err(err("FOJS0005", "invalid duplicates option")),
-                };
-            }
-        }
         return crate::json::parse(&text, &options);
     }
     if name == "format-number" {
@@ -6210,4 +6239,11 @@ fn function<'a>(
         _ => unreachable!(),
     };
     Ok(vec![result])
+}
+
+fn atomize_node<'a>(item: &Item<'a>) -> Option<crate::node::XNode<'a>> {
+    match item {
+        Item::Node(node) => Some(*node),
+        _ => None,
+    }
 }
