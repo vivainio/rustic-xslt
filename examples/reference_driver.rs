@@ -80,7 +80,7 @@ fn run(req: Value) -> Value {
     );
     let resolve = |href: &str| {
         resources.get(href).cloned().ok_or_else(|| Diagnostic {
-            code: "RUST_XSLT_UNSUPPORTED".into(),
+            code: "XTSE0165".into(),
             message: format!("stylesheet module not mapped: {href}"),
             phase: "compile",
             line: 0,
@@ -119,13 +119,8 @@ fn run(req: Value) -> Value {
                 })
             }
         } else if let Some(uri) = req.get("stylesheetURI").and_then(Value::as_str) {
-            if resources.is_empty() {
-                Stylesheet::compile_with_base_uri(string("stylesheet"), uri)
-            } else {
-                Stylesheet::compile_with_base_uri_and_resolver(string("stylesheet"), uri, &resolve)
-            }
-        } else if resources.is_empty() {
-            Stylesheet::compile(string("stylesheet"))
+            // Always supply the resolver, so a missing module is XTSE0165 and not "unsupported".
+            Stylesheet::compile_with_base_uri_and_resolver(string("stylesheet"), uri, &resolve)
         } else {
             Stylesheet::compile_with_resolver(string("stylesheet"), &resolve)
         }

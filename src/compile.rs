@@ -910,8 +910,33 @@ thread_local! {
 fn static_value(n: Node<'_, '_>, source: &str) -> Result<xpath::Value<'static>, Diagnostic> {
     static_eval(n, &xpath::with_static_context(|| expr(n, source))?)
 }
+thread_local! {
+    /// Static variables found by `prescan_static`: name, declaring module and value.
+    static PRESCANNED: std::cell::RefCell<Vec<(String, u64, xpath::Value<'static>)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+    static PRESCANNING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+/// Identify the module a node belongs to by its source text, which is the same in the pre-scan
+/// and in the real compile (module URIs may be unknown).
+fn module_fingerprint(n: Node<'_, '_>) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    n.document().input_text().hash(&mut hasher);
+    hasher.finish()
+}
 fn static_eval(n: Node<'_, '_>, parsed: &Expr) -> Result<xpath::Value<'static>, Diagnostic> {
-    let variables = STATIC_VARIABLES.with(|v| v.borrow().clone());
+    let mut variables = STATIC_VARIABLES.with(|v| v.borrow().clone());
+    // Variables from other modules are visible early (an import can precede the include that
+    // declares them); within one module they stay subject to declaration order.
+    let module = module_fingerprint(n);
+    let scanning = PRESCANNING.with(std::cell::Cell::get);
+    PRESCANNED.with(|found| {
+        for (name, declared_in, value) in found.borrow().iter() {
+            if (scanning || *declared_in != module) && variables.get(name).is_none() {
+                variables.insert(name.clone(), value.clone());
+            }
+        }
+    });
     let mut budget = xpath::Budget::new(crate::Limits::default());
     let focus = xpath::Focus {
         item: xpath::Item::Absent,
@@ -1066,7 +1091,8 @@ fn prescan_static(
                     },
                     (None, None) => vec![xpath::Item::String(String::new())],
                 };
-                STATIC_VARIABLES.with(|v| v.borrow_mut().insert(name, value));
+                let module = module_fingerprint(n);
+                PRESCANNED.with(|found| found.borrow_mut().push((name, module, value)));
             }
             _ => {}
         }
@@ -1255,7 +1281,7 @@ fn with_params(
             continue;
         }
         if c.tag_name().namespace() != Some(XSL) || c.tag_name().name() != "with-param" {
-            return Err(error(c, "expected with-param"));
+            return Err(static_error(c, "XTSE0010", "expected with-param"));
         }
         let b = binding(c, true, depth)?;
         if params.iter().any(|p: &Binding| p.name == b.name) {
@@ -1518,7 +1544,11 @@ fn sorts(n: Node<'_, '_>) -> Result<Vec<Sort>, Diagnostic> {
         if c.is_element() && c.tag_name().namespace() == Some(XSL) && c.tag_name().name() == "sort"
         {
             if content {
-                return Err(error(c, "sort keys must precede the instruction body"));
+                return Err(static_error(
+                    c,
+                    "XTSE0010",
+                    "sort keys must precede the instruction body",
+                ));
             }
             keys.push(sort_key(
                 c,
@@ -1540,8 +1570,9 @@ fn sorts(n: Node<'_, '_>) -> Result<Vec<Sort>, Diagnostic> {
                     && c.tag_name().namespace() == Some(XSL)
                     && c.tag_name().name() == "with-param")
             {
-                return Err(error(
+                return Err(static_error(
                     c,
+                    "XTSE0010",
                     "apply-templates requires sort or with-param children",
                 ));
             }
@@ -4610,8 +4641,35 @@ fn module_version<'a>(root: Node<'a, '_>) -> Result<&'a str, Diagnostic> {
             return Err(error(root, "expected xsl:stylesheet or xsl:transform"));
         }
         attrs(root, &["version"])?;
-        root.attribute("version").unwrap_or_default()
+        root.attribute("version").ok_or_else(|| {
+            static_error(
+                root,
+                "XTSE0010",
+                "xsl:stylesheet requires a version attribute",
+            )
+        })?
     };
+    // The version must be a decimal number (XTSE0110); one below 1.0 cannot be a version.
+    let trimmed = version.trim();
+    let digits = trimmed.strip_prefix(['+', '-']).unwrap_or(trimmed);
+    let decimal = !digits.is_empty()
+        && digits.chars().all(|c| c.is_ascii_digit() || c == '.')
+        && digits.matches('.').count() <= 1
+        && digits != ".";
+    if !decimal {
+        return Err(static_error(
+            root,
+            "XTSE0110",
+            "the version attribute must be a decimal number",
+        ));
+    }
+    if trimmed.parse::<f64>().is_ok_and(|v| v < 1.0) {
+        return Err(static_error(
+            root,
+            "XTSE0010",
+            "the version attribute must be at least 1.0",
+        ));
+    }
     if !matches!(version, "1.0" | "2.0" | "3.0") {
         return Err(error(root, "expected version 1.0, 2.0, or 3.0"));
     }
@@ -4664,11 +4722,15 @@ pub(crate) fn compile_with_base(
 fn compile_inner(source: &str, resolver: Option<Resolver<'_>>) -> Result<Stylesheet, Diagnostic> {
     xpath::take_document_uris();
     STATIC_VARIABLES.with(|v| v.borrow_mut().clear());
+    PRESCANNED.with(|found| found.borrow_mut().clear());
     let source = expand_shadow_attributes(source)?;
     let source = source.as_ref();
     let doc = crate::parse(source, "compile")?;
     if resolver.is_some() {
-        prescan_static(doc.root_element(), resolver, 0)?;
+        PRESCANNING.with(|flag| flag.set(true));
+        let scanned = prescan_static(doc.root_element(), resolver, 0);
+        PRESCANNING.with(|flag| flag.set(false));
+        scanned?;
     }
     let root = doc.root_element();
     let simplified = root.tag_name().namespace() != Some(XSL);
