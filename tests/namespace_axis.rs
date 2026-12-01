@@ -69,3 +69,32 @@ fn namespace_nodes_can_be_copied_and_snapshotted() {
         ("snapshot(/*/namespace::p)/../name()", "root"),
     ]);
 }
+
+#[test]
+fn xsl_namespace_can_build_standalone_namespace_nodes() {
+    let source = r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output method="text"/>
+        <xsl:variable name="ns" as="namespace-node()*"><xsl:namespace name="db" select="'urn:d'"/><xsl:namespace name="xl" select="'urn:x'"/></xsl:variable>
+        <xsl:template match="/"><xsl:value-of select="count($ns), $ns/string(), name($ns[1]), empty($ns[1]/..)" separator="|"/></xsl:template>
+    </xsl:stylesheet>"#;
+    assert_eq!(
+        Stylesheet::compile(source)
+            .unwrap()
+            .transform("<r/>")
+            .unwrap(),
+        "2|urn:d|urn:x|db|true"
+    );
+}
+
+#[test]
+fn copying_namespace_nodes_into_an_element_declares_them() {
+    let source = r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output method="xml" omit-xml-declaration="yes"/>
+        <xsl:template match="/"><out><xsl:copy-of select="/*/namespace::p"/></out></xsl:template>
+    </xsl:stylesheet>"#;
+    assert_eq!(
+        Stylesheet::compile(source)
+            .unwrap()
+            .transform(r#"<r xmlns:p="urn:p"/>"#)
+            .unwrap(),
+        r#"<out xmlns:p="urn:p"></out>"#
+    );
+}

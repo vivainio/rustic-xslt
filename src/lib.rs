@@ -19,6 +19,7 @@ mod number;
 mod numbering;
 mod pattern;
 mod qname;
+mod random_fn;
 mod regex_functions;
 mod result;
 mod runtime;

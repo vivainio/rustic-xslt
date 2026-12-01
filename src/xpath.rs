@@ -1923,6 +1923,9 @@ fn function_arity(name: &str) -> Option<(usize, usize)> {
         "parse-json" | "json-to-xml" | "xml-to-json" => (1, 2),
         "copy-of" | "snapshot" => (0, 1),
         "serialize" => (1, 2),
+        "random-number-generator" => (0, 1),
+        "\0random-next" => (1, 1),
+        "\0random-permute" => (2, 2),
         "available-system-properties" => (0, 0),
         "format-integer" => (2, 3),
         "id" | "element-with-id" => (1, 2),
@@ -5026,6 +5029,14 @@ fn function<'a>(
             .iter()
             .map(|n| crate::qname::AtomicQName::new(xsl, &format!("xsl:{n}")).map(Item::QName))
             .collect();
+    }
+    match name {
+        "random-number-generator" => {
+            return crate::random_fn::random_number_generator(args.first());
+        }
+        crate::random_fn::NEXT => return crate::random_fn::next(&args[0]),
+        crate::random_fn::PERMUTE => return crate::random_fn::permute(&args[0], &args[1]),
+        _ => {}
     }
     if name == "serialize" {
         let text = crate::serialize_fn::serialize(&args[0], args.get(1))?;

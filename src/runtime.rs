@@ -110,6 +110,8 @@ enum Task<'a> {
     FinishRawNode(Output, usize, bool),
     FinishRawText(Output, usize),
     FinishRawAttribute(Output, usize),
+    /// A standalone namespace node: the saved output, the depth and the prefix to extract.
+    FinishRawNamespace(Output, usize, String),
     Value(Item<'a>, usize, bool),
     Close,
     FinishCapture(Capture, Output),
@@ -279,6 +281,27 @@ fn begin_raw_attribute<'a>(
         name: result::Name {
             qname: "_attribute".into(),
             local: "_attribute".into(),
+            uri: None,
+        },
+        namespaces: Default::default(),
+        attributes: vec![],
+        inherit_namespaces: true,
+    })
+}
+fn begin_raw_namespace<'a>(
+    output: &mut Output,
+    captures: &mut [RawCapture<'a>],
+    tasks: &mut Vec<Task<'a>>,
+    depth: usize,
+    prefix: &str,
+) -> Result<(), Diagnostic> {
+    let saved = std::mem::replace(output, Output::document(output.max));
+    suspend_raw(captures);
+    tasks.push(Task::FinishRawNamespace(saved, depth, prefix.to_owned()));
+    output.start(result::Element {
+        name: result::Name {
+            qname: "_namespace".into(),
+            local: "_namespace".into(),
             uri: None,
         },
         namespaces: Default::default(),
@@ -1080,6 +1103,10 @@ pub(crate) fn transform_record(
 fn copied_leaf(node: XNode<'_>, output: &mut Output) -> Result<(), Diagnostic> {
     if let Some((name, uri)) = node.attribute {
         output.attribute(result::attribute_name(node.raw, name, uri), node.string())
+    } else if let Some((prefix, uri)) = node.namespace {
+        // A namespace node in element content declares its namespace; at document level it is
+        // an error (XTDE0420).
+        output.namespace(prefix, uri)
     } else if node.is_text() {
         output.text(&node.string())
     } else if node.is_comment() {
@@ -1758,6 +1785,29 @@ fn run_tasks_with_conditionals<'a>(
                 let attribute = document.children().next().unwrap().attributes()[0].detached();
                 restore_raw(&mut captures, true);
                 emit_value(vec![Item::Node(attribute)], &mut tasks, depth, true);
+            }
+            Task::FinishRawNamespace(saved, depth, prefix) => {
+                output.end()?;
+                let xml = std::mem::replace(&mut output, saved).value;
+                let value = trees.construct(xml, None, "XTTE0570")?;
+                let Item::Node(document) = value[0] else {
+                    unreachable!()
+                };
+                let namespace = document
+                    .children()
+                    .next()
+                    .and_then(|element| {
+                        element
+                            .namespace_nodes()
+                            .into_iter()
+                            .find(|node| node.name().1 == prefix)
+                    })
+                    .ok_or_else(|| {
+                        Diagnostic::new("XTDE0920", "the namespace node was not created", "run")
+                    })?
+                    .detached();
+                restore_raw(&mut captures, true);
+                emit_value(vec![Item::Node(namespace)], &mut tasks, depth, true);
             }
             Task::FinishRawNode(saved, depth, document) => {
                 let xml = std::mem::replace(&mut output, saved).value;
@@ -2640,6 +2690,15 @@ fn run_tasks_with_conditionals<'a>(
                                 format!("invalid namespace prefix: {prefix}"),
                                 "run",
                             ));
+                        }
+                        if raw_active(&captures) {
+                            begin_raw_namespace(
+                                &mut output,
+                                &mut captures,
+                                &mut tasks,
+                                depth,
+                                &prefix,
+                            )?;
                         }
                         capture(
                             content,
