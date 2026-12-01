@@ -20456,7 +20456,23 @@
     ],
     [
       "static",
+      "static-005a"
+    ],
+    [
+      "static",
+      "static-011b"
+    ],
+    [
+      "static",
       "static-012"
+    ],
+    [
+      "static",
+      "static-014"
+    ],
+    [
+      "static",
+      "static-016"
     ],
     [
       "static",
@@ -22525,6 +22541,78 @@
     [
       "whitespace",
       "whitespace-027"
+    ],
+    [
+      "xml-to-json",
+      "xml-to-json-B001"
+    ],
+    [
+      "xml-to-json",
+      "xml-to-json-B002"
+    ],
+    [
+      "xml-to-json",
+      "xml-to-json-B003"
+    ],
+    [
+      "xml-to-json",
+      "xml-to-json-B004"
+    ],
+    [
+      "xml-to-json",
+      "xml-to-json-B005"
+    ],
+    [
+      "xml-to-json",
+      "xml-to-json-B006"
+    ],
+    [
+      "xml-to-json",
+      "xml-to-json-B007"
+    ],
+    [
+      "xml-to-json",
+      "xml-to-json-B008"
+    ],
+    [
+      "xml-to-json",
+      "xml-to-json-B009"
+    ],
+    [
+      "xml-to-json",
+      "xml-to-json-B010"
+    ],
+    [
+      "xml-to-json",
+      "xml-to-json-B011"
+    ],
+    [
+      "xml-to-json",
+      "xml-to-json-B012"
+    ],
+    [
+      "xml-to-json",
+      "xml-to-json-B013"
+    ],
+    [
+      "xml-to-json",
+      "xml-to-json-B014"
+    ],
+    [
+      "xml-to-json",
+      "xml-to-json-B015"
+    ],
+    [
+      "xml-to-json",
+      "xml-to-json-B016"
+    ],
+    [
+      "xml-to-json",
+      "xml-to-json-B017"
+    ],
+    [
+      "xml-to-json",
+      "xml-to-json-B018"
     ],
     [
       "xml-to-json",
