@@ -26,6 +26,9 @@ python3 tools/conformance/run.py /path/to/xslt30-test \
 python3 -m unittest discover -s tools/conformance -p 'test_*.py'
 ```
 
+To iterate on failures only, add `--skip-passing tools/conformance/baseline.json`
+(or an earlier report); those cases are not rerun. It cannot be combined with `--baseline`.
+
 The gate fails for missing or regressed baseline cases. Other failures and
 harness errors are still named and counted, never reclassified as passes.
 The current gate contains 1,376 passing cases out of 2,203 selected cases: 227 engine

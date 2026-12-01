@@ -550,7 +550,17 @@ def main():
     parser.add_argument("--report", type=Path, default=Path("conformance-results/xslt30.json"))
     parser.add_argument("--allow-other-revision", action="store_true")
     parser.add_argument("--baseline", type=Path, help="gate only the committed passing cases; all other statuses remain reported")
+    parser.add_argument("--skip-passing", type=Path, help="skip cases that pass in this baseline or earlier report; they are not rerun or counted")
     args = parser.parse_args()
+    if args.skip_passing and args.baseline:
+        parser.error("--skip-passing cannot be combined with --baseline, which must rerun the passing cases")
+    skip = set()
+    if args.skip_passing:
+        known = json.loads(args.skip_passing.read_text())
+        if "passing_cases" in known:
+            skip = {tuple(c) for c in known["passing_cases"]}
+        else:
+            skip = {(c["set"], c["case"]) for c in known["cases"] if c["status"] == "pass"}
     baseline = json.loads(args.baseline.read_text()) if args.baseline else None
     if baseline is not None and not baseline.get("passing_cases"):
         parser.error("baseline has no passing cases")
@@ -572,6 +582,7 @@ def main():
     if baseline is not None and not sets:
         sets = baseline_sets(baseline)
     found = set()
+    skipped = 0
     try:
         for ref in children(root, "test-set"):
             name = ref.get("name")
@@ -587,6 +598,9 @@ def main():
             for case in children(test_set, "test-case"):
                 if args.case not in case.get("name", ""):
                     continue
+                if (name, case.get("name")) in skip:
+                    skipped += 1
+                    continue
                 try:
                     dependencies(test_set)
                     status, reason = run_case(case, path.parent, local, driver, args.suite)
@@ -598,12 +612,14 @@ def main():
             print(name, dict(Counter(r["status"] for r in rows if r["set"] == name)), flush=True)
     finally:
         driver.close()
-    if sets - found or not rows:
+    if sets - found or not (rows or skipped):
         parser.error(f"no matching cases/sets: {sets - found}")
     counts = dict(Counter(r["status"] for r in rows))
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps({"suite_revision": revision, "counts": counts, "cases": rows}, indent=2) + "\n")
     print("Selected cases:", len(rows), counts, "report:", args.report)
+    if skipped:
+        print(f"Skipped {skipped} previously passing cases")
     if args.baseline:
         if baseline["suite_revision"] != revision:
             parser.error("baseline suite revision differs")
