@@ -1,20 +1,20 @@
 use rust_xslt::Stylesheet;
 
 fn code(sheet_body: &str) -> String {
-    Stylesheet::compile(&format!(
+    match Stylesheet::compile(&format!(
         r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">{sheet_body}</xsl:stylesheet>"#
-    ))
-    .err()
-    .expect("expected a static error")
-    .code
+    )) {
+        Ok(_) => panic!("expected a static error"),
+        Err(error) => error.code,
+    }
 }
 fn code_with_head(head: &str, body: &str) -> String {
-    Stylesheet::compile(&format!(
+    match Stylesheet::compile(&format!(
         r#"<xsl:stylesheet {head} xmlns:xsl="http://www.w3.org/1999/XSL/Transform">{body}</xsl:stylesheet>"#
-    ))
-    .err()
-    .expect("expected a static error")
-    .code
+    )) {
+        Ok(_) => panic!("expected a static error"),
+        Err(error) => error.code,
+    }
 }
 
 #[test]
