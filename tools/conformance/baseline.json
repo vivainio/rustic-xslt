@@ -1204,6 +1204,10 @@
     ],
     [
       "as",
+      "as-1601"
+    ],
+    [
+      "as",
       "as-1602"
     ],
     [
@@ -3643,6 +3647,10 @@
       "character-map-024"
     ],
     [
+      "character-map",
+      "character-map-901"
+    ],
+    [
       "choose",
       "choose-0101"
     ],
@@ -5836,6 +5844,10 @@
     ],
     [
       "error",
+      "error-0010ae"
+    ],
+    [
+      "error",
       "error-0010ag"
     ],
     [
@@ -5861,6 +5873,10 @@
     [
       "error",
       "error-0010an"
+    ],
+    [
+      "error",
+      "error-0010aq"
     ],
     [
       "error",
@@ -5900,6 +5916,10 @@
     ],
     [
       "error",
+      "error-0010j"
+    ],
+    [
+      "error",
       "error-0010k"
     ],
     [
@@ -5933,6 +5953,14 @@
     [
       "error",
       "error-0010u"
+    ],
+    [
+      "error",
+      "error-0010w"
+    ],
+    [
+      "error",
+      "error-0010y"
     ],
     [
       "error",
@@ -5993,6 +6021,58 @@
     [
       "error",
       "error-0080a"
+    ],
+    [
+      "error",
+      "error-0090a"
+    ],
+    [
+      "error",
+      "error-0090b"
+    ],
+    [
+      "error",
+      "error-0090c"
+    ],
+    [
+      "error",
+      "error-0090d"
+    ],
+    [
+      "error",
+      "error-0090e"
+    ],
+    [
+      "error",
+      "error-0090f"
+    ],
+    [
+      "error",
+      "error-0090g"
+    ],
+    [
+      "error",
+      "error-0090h"
+    ],
+    [
+      "error",
+      "error-0090i"
+    ],
+    [
+      "error",
+      "error-0090j"
+    ],
+    [
+      "error",
+      "error-0090k"
+    ],
+    [
+      "error",
+      "error-0090l"
+    ],
+    [
+      "error",
+      "error-0090m"
     ],
     [
       "error",
@@ -6101,6 +6181,18 @@
     [
       "error",
       "error-0210f"
+    ],
+    [
+      "error",
+      "error-0260a"
+    ],
+    [
+      "error",
+      "error-0260b"
+    ],
+    [
+      "error",
+      "error-0260c"
     ],
     [
       "error",
@@ -6245,6 +6337,14 @@
     [
       "error",
       "error-0600a"
+    ],
+    [
+      "error",
+      "error-0620a"
+    ],
+    [
+      "error",
+      "error-0620b"
     ],
     [
       "error",
@@ -6841,6 +6941,10 @@
     [
       "error",
       "error-3090a"
+    ],
+    [
+      "error",
+      "error-3125a"
     ],
     [
       "error",
@@ -9332,7 +9436,15 @@
     ],
     [
       "import",
+      "import-2402"
+    ],
+    [
+      "import",
       "import-2403"
+    ],
+    [
+      "import",
+      "import-2404"
     ],
     [
       "include",
@@ -9445,6 +9557,10 @@
     [
       "iterate",
       "iterate-028"
+    ],
+    [
+      "iterate",
+      "iterate-029"
     ],
     [
       "iterate",
@@ -23772,6 +23888,10 @@
     ],
     [
       "use-when",
+      "use-when-0225"
+    ],
+    [
+      "use-when",
       "use-when-0227"
     ],
     [
@@ -23845,6 +23965,10 @@
     [
       "use-when",
       "use-when-0430"
+    ],
+    [
+      "use-when",
+      "use-when-0431"
     ],
     [
       "variable",
