@@ -221,7 +221,7 @@ def environment(node, registry, seen=()):
     for part in node:
         kind = tag(part)
         if kind == "source":
-            check_attrs(part, ["role", "file", "uri", "validation"])
+            check_attrs(part, ["role", "file", "uri", "validation", "streaming"])
             role = part.get("role")
             if role not in {None, "."} or part.get("validation", "skip") != "skip":
                 raise HarnessError("source variable bindings or validation")
@@ -525,7 +525,8 @@ def run_case(case, base, registry, driver, suite_root=None):
             request["initialTunnelParams"] = parameters(part, allow_tunnel=True, tunnel=True)
             request["initialTemplate" if kind == "initial-template" else "initialMode"] = component_name(part)
         elif kind == "output":
-            check_attrs(part, ["serialize"])
+            # Flags that describe the expected result; assertions still decide pass or fail.
+            check_attrs(part, ["serialize", "well-formed", "tree"])
         else:
             raise HarnessError(f"unsupported test entry component: {kind}")
     if "stylesheet" not in request:

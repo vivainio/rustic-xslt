@@ -82,7 +82,7 @@ impl Default for Limits {
     fn default() -> Self {
         Self {
             max_steps: 20_000_000,
-            max_depth: 128,
+            max_depth: 1000,
             max_output_bytes: 16 * 1024 * 1024,
             max_temporary_bytes: 64 * 1024 * 1024,
         }

@@ -4761,8 +4761,9 @@ fn call_user_function_inner<'a>(
     // supported targets stack segments grow at function boundaries; elsewhere
     // retain the original conservative limits.
     let surrounding = budget.constructor_depth + crate::runtime::nested_instruction_runs();
-    let stack_limit = if surrounding > 0 && stack_growth {
-        24
+    let stack_limit = if stack_growth {
+        // Every call grows the stack on demand, so only the configured depth limit applies.
+        usize::MAX
     } else {
         13usize.saturating_sub(surrounding.saturating_mul(3)).max(1)
     };
@@ -4772,14 +4773,17 @@ fn call_user_function_inner<'a>(
     budget.function_depth += 1;
     let result = match &function.body {
         UserFunctionBody::Expression(body) => {
-            eval(body, &absent, &scope, budget, depth + 1, backwards)
+            // A grown stack segment starts here, so expression nesting restarts at zero.
+            let inner = if stack_growth { 0 } else { depth + 1 };
+            eval(body, &absent, &scope, budget, inner, backwards)
         }
         UserFunctionBody::Constructor(_) => {
             // Constructor execution enters the instruction interpreter recursively.
             // Bound native stack use until XPath and instruction frames share a trampoline.
             let nested = crate::runtime::nested_instruction_runs();
             let exceeds = if stack_growth {
-                budget.constructor_depth >= 8 || nested >= 3
+                // Each call runs on a freshly grown stack segment; the configured depth bounds it.
+                budget.constructor_depth >= budget.max_depth
             } else {
                 budget.constructor_depth >= 2 || budget.constructor_depth + nested >= 3
             };
@@ -4795,7 +4799,7 @@ fn call_user_function_inner<'a>(
                     function.params.len(),
                     &scope,
                     budget,
-                    depth + 1,
+                    if stack_growth { 0 } else { depth + 1 },
                 );
                 budget.constructor_depth -= 1;
                 result

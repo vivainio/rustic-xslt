@@ -315,13 +315,51 @@ fn constructor_functions_obey_temporary_tree_and_recursion_limits() {
 }
 
 #[test]
-fn constructor_functions_inside_nested_instruction_runtimes_are_bounded() {
+fn constructor_functions_inside_nested_instruction_runtimes_still_run() {
     let source = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:f="urn:f" version="3.0"><xsl:function name="f:make"><item/></xsl:function><xsl:template match="/"><xsl:try><xsl:try><xsl:try><xsl:sequence select="f:make()"/><xsl:catch><xsl:sequence select="error()"/></xsl:catch></xsl:try><xsl:catch><xsl:sequence select="error()"/></xsl:catch></xsl:try><xsl:catch><xsl:sequence select="error()"/></xsl:catch></xsl:try></xsl:template></xsl:stylesheet>"#;
-    let error = Stylesheet::compile(source)
+    let output = Stylesheet::compile(source)
         .unwrap()
         .transform("<r/>")
-        .unwrap_err();
-    assert!(matches!(error.code.as_str(), "XPDY0130" | "FOER0000"));
+        .unwrap();
+    assert!(output.contains("<item"), "{output}");
+}
+
+/// Recursion with an instruction-bodied function runs on grown stack segments and is bounded
+/// only by the configured depth.
+#[cfg(all(unix, any(target_arch = "x86_64", target_arch = "aarch64")))]
+#[test]
+fn deep_constructor_recursion_is_bounded_by_the_configured_depth() {
+    use rust_xslt::{Limits, TransformOptions};
+    let source = |n: u32| {
+        format!(
+            r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:f="urn:f" xmlns:xs="http://www.w3.org/2001/XMLSchema" version="3.0"><xsl:output method="text"/>
+            <xsl:function name="f:walk"><xsl:param name="n" as="xs:integer"/><xsl:if test="$n gt 0"><xsl:text>x</xsl:text><xsl:sequence select="f:walk($n - 1)"/></xsl:if></xsl:function>
+            <xsl:template match="/"><xsl:value-of select="string-length(string-join(f:walk({n})))"/></xsl:template></xsl:stylesheet>"#
+        )
+    };
+    // Depth far beyond the old fixed caps (13 function levels, 2 to 8 constructor levels).
+    assert_eq!(
+        Stylesheet::compile(&source(300))
+            .unwrap()
+            .transform("<r/>")
+            .unwrap(),
+        "300"
+    );
+    let options = TransformOptions {
+        limits: Limits {
+            max_depth: 50,
+            ..Limits::default()
+        },
+        ..TransformOptions::default()
+    };
+    assert_eq!(
+        Stylesheet::compile(&source(300))
+            .unwrap()
+            .transform_with_options("<r/>", &options)
+            .unwrap_err()
+            .code,
+        "XPDY0130"
+    );
 }
 
 #[cfg(all(unix, any(target_arch = "x86_64", target_arch = "aarch64")))]
@@ -350,7 +388,8 @@ fn nested_function_constructors_work_on_a_bounded_thread_stack() {
 fn string_typed_value_of_functions_support_recursive_calls_without_changing_node_results() {
     let declaration = r#"<xsl:function name="f:text" as="xs:string?"><xsl:param name="n" as="xs:integer"/><xsl:choose><xsl:when test="$n = 0"><xsl:value-of select="('a', 'b')"/></xsl:when><xsl:otherwise><xsl:value-of select="f:text($n - 1)"/></xsl:otherwise></xsl:choose></xsl:function>"#;
     assert_eq!(run(declaration, "f:text(12)").unwrap(), "a b");
-    assert_eq!(run(declaration, "f:text(20)").unwrap_err().code, "XPDY0130");
+    #[cfg(all(unix, any(target_arch = "x86_64", target_arch = "aarch64")))]
+    assert_eq!(run(declaration, "f:text(200)").unwrap(), "a b");
     assert_eq!(
         run(declaration, "f:text(0) instance of xs:string").unwrap(),
         "true"
