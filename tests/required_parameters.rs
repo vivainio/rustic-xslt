@@ -18,15 +18,45 @@ fn binding_attribute_errors_distinguish_invalid_and_unsupported_features() {
             "XTSE0090"
         );
     }
-    for body in [
-        r#"<xsl:variable name="v" visibility="public"/>"#,
-        r#"<xsl:param name="v" default-collation="urn:test"/>"#,
+    // default-collation is a real XSLT attribute that is not implemented.
+    assert_eq!(
+        Stylesheet::compile(&sheet(
+            "3.0",
+            r#"<xsl:param name="v" default-collation="urn:test"/>"#
+        ))
+        .unwrap_err()
+        .code,
+        "RUST_XSLT_UNSUPPORTED"
+    );
+    // A global variable may be public in XSLT 3.0, but not static or in a 2.0 stylesheet.
+    assert!(
+        Stylesheet::compile(&sheet(
+            "3.0",
+            r#"<xsl:variable name="v" visibility="public"/>"#
+        ))
+        .is_ok()
+    );
+    for (version, body) in [
+        (
+            "3.0",
+            r#"<xsl:variable name="v" static="yes" visibility="public"/>"#,
+        ),
+        ("2.0", r#"<xsl:variable name="v" visibility="public"/>"#),
     ] {
         assert_eq!(
-            Stylesheet::compile(&sheet("3.0", body)).unwrap_err().code,
-            "RUST_XSLT_UNSUPPORTED"
+            Stylesheet::compile(&sheet(version, body)).unwrap_err().code,
+            "XTSE0090"
         );
     }
+    assert_eq!(
+        Stylesheet::compile(&sheet(
+            "3.0",
+            r#"<xsl:variable name="v" visibility="sometimes"/>"#
+        ))
+        .unwrap_err()
+        .code,
+        "XTSE0020"
+    );
     assert!(
         Stylesheet::compile(&sheet("3.0", r#"<xsl:param name="v" p:extension="ok"/>"#)).is_ok()
     );

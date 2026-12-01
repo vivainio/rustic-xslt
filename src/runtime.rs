@@ -1448,6 +1448,14 @@ fn execute<'a>(
                     "run",
                 )
             })?;
+        // In a package only public (or final) templates are entry points.
+        if sheet.package && !matches!(t.visibility, "public" | "final") {
+            return Err(Diagnostic::new(
+                "XTDE0040",
+                format!("the initial template {name} is not public"),
+                "run",
+            ));
+        }
         vec![Task::Enter(
             t,
             root,

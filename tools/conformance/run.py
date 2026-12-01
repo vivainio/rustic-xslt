@@ -102,6 +102,28 @@ def resource_uri(node, base):
         return (base / node.get("file")).resolve().as_uri()
     return None
 
+def package_info(text):
+    """The name and version of an xsl:package document, or None when it is something else."""
+    try:
+        root = ET.fromstring(text)
+    except ET.ParseError:
+        return None
+    if root.tag != XSL + "package":
+        return None
+    return root.get("name"), root.get("package-version", "1.0")
+
+def add_package(target, part, base):
+    """Register a secondary package; the engine asks for it by name and version."""
+    check_attrs(part, ["file", "uri", "role", "package-version", "name"])
+    text = read_resource(part, base)
+    info = package_info(text) or (None, "1.0")
+    # The catalog may state the package name (as uri) and version; otherwise read them from the file.
+    name = part.get("uri") or part.get("name") or info[0]
+    if name is None:
+        raise HarnessError("secondary package has no name")
+    version = part.get("package-version") or info[1]
+    target.setdefault("packages", []).append({"name": name, "version": version, "text": text})
+
 def stylesheet_modules(stylesheet, uri, suite_root, resources):
     """Map local xsl:include/import files without fetching network resources."""
     root = suite_root.resolve()
@@ -237,8 +259,25 @@ def environment(node, registry, seen=()):
                     result["sourceURI"] = uri
                 else:
                     result.pop("sourceURI", None)
+        elif kind == "stylesheet" and part.get("role") == "secondary":
+            # A module reached by xsl:include or xsl:import, not an entry point.
+            check_attrs(part, ["file", "uri", "role"])
+            uri = resource_uri(part, base)
+            if uri is None:
+                raise HarnessError("secondary stylesheet requires a URI")
+            result.setdefault("resources", {})[uri] = read_resource(part, base)
         elif kind == "stylesheet":
-            check_attrs(part, ["file", "uri"])
+            check_attrs(part, ["file", "uri", "role", "package-version", "name"])
+            result["stylesheet"] = read_resource(part, base)
+            uri = resource_uri(part, base)
+            if uri:
+                result["stylesheetURI"] = uri
+            else:
+                result.pop("stylesheetURI", None)
+        elif kind == "package" and part.get("role") != "principal":
+            add_package(result, part, base)
+        elif kind == "package":
+            check_attrs(part, ["file", "uri", "role"])
             result["stylesheet"] = read_resource(part, base)
             uri = resource_uri(part, base)
             if uri:
@@ -501,8 +540,9 @@ def run_case(case, base, registry, driver, suite_root=None):
     for env in children(case, "environment"):
         registry[id(env)] = env, base
         resolved = environment(env, registry)
-        request.update({k: v for k, v in resolved.items() if k not in {"params", "resources", "staticParams"}})
+        request.update({k: v for k, v in resolved.items() if k not in {"params", "resources", "staticParams", "packages"}})
         request.setdefault("staticParams", {}).update(resolved.get("staticParams", {}))
+        request.setdefault("packages", []).extend(resolved.get("packages", []))
         request["params"].update(resolved["params"])
         request.setdefault("resources", {}).update(resolved.get("resources", {}))
     test = child(case, "test")
@@ -510,8 +550,16 @@ def run_case(case, base, registry, driver, suite_root=None):
         raise HarnessError("missing test")
     for part in test:
         kind = tag(part)
-        if kind == "stylesheet":
-            check_attrs(part, ["file", "uri"])
+        if kind == "stylesheet" and part.get("role") == "secondary":
+            check_attrs(part, ["file", "uri", "role"])
+            uri = resource_uri(part, base)
+            if uri is None:
+                raise HarnessError("secondary stylesheet requires a URI")
+            request.setdefault("resources", {})[uri] = read_resource(part, base)
+        elif kind == "package" and part.get("role") != "principal":
+            add_package(request, part, base)
+        elif kind in {"stylesheet", "package"}:
+            check_attrs(part, ["file", "uri", "role", "package-version", "name"])
             request["stylesheet"] = read_resource(part, base)
             uri = resource_uri(part, base)
             if uri:

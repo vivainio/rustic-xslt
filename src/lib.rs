@@ -205,6 +205,8 @@ pub struct Stylesheet {
     text_output: bool,
     backwards: bool,
     xpath_only: bool,
+    /// The principal module was an `xsl:package`: only public components can be entry points.
+    package: bool,
     version: u8,
     default_mode: String,
     modes: std::collections::BTreeMap<String, mode::Mode>,

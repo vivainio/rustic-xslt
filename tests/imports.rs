@@ -80,3 +80,68 @@ fn imports_inside_included_modules_rank_below_the_including_module() {
     let overridden = r#"<xsl:include href="late.xsl"/><xsl:output method="text"/><xsl:template match="b">main b</xsl:template>"#;
     assert_eq!(run(overridden, "<r><b/></r>").unwrap(), "main b");
 }
+
+fn package_module(name: &str) -> Result<String, Diagnostic> {
+    let text = match name {
+        "package:urn:base@*" | "package:urn:base@1.*" => {
+            r#"<xsl:package name="urn:base" package-version="1.2.0" version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+                 <xsl:template name="greet" visibility="public">hello from base</xsl:template>
+                 <xsl:template name="secret" visibility="private">private</xsl:template>
+               </xsl:package>"#
+        }
+        _ => {
+            return Err(Diagnostic {
+                code: "XTSE3000".into(),
+                message: format!("no package {name}"),
+                phase: "compile",
+                line: 0,
+                column: 0,
+            });
+        }
+    };
+    Ok(text.to_owned())
+}
+fn run_package(body: &str, options: rust_xslt::TransformOptions) -> Result<String, Diagnostic> {
+    Stylesheet::compile_with_resolver(
+        &format!(
+            r#"<xsl:package name="urn:main" version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output method="text"/>{body}</xsl:package>"#
+        ),
+        &package_module,
+    )?
+    .transform_with_options("<r/>", &options)
+}
+
+#[test]
+fn use_package_loads_a_package_by_name_and_version() {
+    let main = r#"<xsl:use-package name="urn:base" package-version="1.*"/>
+        <xsl:template name="main" visibility="public"><xsl:call-template name="greet"/></xsl:template>"#;
+    let options = rust_xslt::TransformOptions {
+        initial_template: Some("main".into()),
+        ..Default::default()
+    };
+    assert_eq!(run_package(main, options).unwrap(), "hello from base");
+}
+#[test]
+fn use_package_overrides_apply_to_the_used_package_too() {
+    let main = r#"<xsl:use-package name="urn:base"><xsl:override><xsl:template name="greet" visibility="public">overridden</xsl:template></xsl:override></xsl:use-package>
+        <xsl:template name="main" visibility="public"><xsl:call-template name="greet"/></xsl:template>"#;
+    let options = rust_xslt::TransformOptions {
+        initial_template: Some("main".into()),
+        ..Default::default()
+    };
+    assert_eq!(run_package(main, options).unwrap(), "overridden");
+}
+#[test]
+fn a_missing_package_and_a_non_public_initial_template_are_errors() {
+    let missing = r#"<xsl:use-package name="urn:absent"/>"#;
+    assert_eq!(
+        run_package(missing, Default::default()).unwrap_err().code,
+        "XTSE3000"
+    );
+    let private = r#"<xsl:template name="main">x</xsl:template>"#;
+    let options = rust_xslt::TransformOptions {
+        initial_template: Some("main".into()),
+        ..Default::default()
+    };
+    assert_eq!(run_package(private, options).unwrap_err().code, "XTDE0040");
+}

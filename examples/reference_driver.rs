@@ -42,6 +42,50 @@ fn parameter(value: &Value) -> Result<ParameterValue, Diagnostic> {
         _ => return Err(invalid()),
     })
 }
+/// Compare dotted numeric versions component by component, padding with zeros.
+fn compare_versions(a: &[u64], b: &[u64]) -> std::cmp::Ordering {
+    (0..a.len().max(b.len()))
+        .map(|i| {
+            a.get(i)
+                .copied()
+                .unwrap_or(0)
+                .cmp(&b.get(i).copied().unwrap_or(0))
+        })
+        .find(|o| o.is_ne())
+        .unwrap_or(std::cmp::Ordering::Equal)
+}
+fn version_parts(version: &str) -> Vec<u64> {
+    version
+        .split(['.', '-'])
+        .map(|p| p.parse().unwrap_or(0))
+        .collect()
+}
+/// Does `version` satisfy a package-version spec: `*`, `1.*`, `1.2.3` or `1.2+`?
+fn version_matches(spec: &str, version: &str) -> bool {
+    let spec = spec.trim();
+    if spec == "*" {
+        return true;
+    }
+    if let Some(minimum) = spec.strip_suffix('+') {
+        return compare_versions(&version_parts(version), &version_parts(minimum)).is_ge();
+    }
+    let actual = version_parts(version);
+    let wanted: Vec<&str> = spec.split('.').collect();
+    wanted.iter().enumerate().all(|(i, part)| {
+        *part == "*" || part.parse::<u64>().ok() == Some(actual.get(i).copied().unwrap_or(0))
+    }) && (wanted.last() == Some(&"*")
+        || wanted.len() >= actual.len()
+        || actual[wanted.len()..].iter().all(|n| *n == 0))
+}
+/// Find the highest-versioned package whose name and version match a `package:NAME@SPEC` key.
+fn find_package(packages: &[(String, String, String)], key: &str) -> Option<String> {
+    let (name, spec) = key.strip_prefix("package:")?.rsplit_once('@')?;
+    packages
+        .iter()
+        .filter(|(n, v, _)| n == name && version_matches(spec, v))
+        .max_by(|a, b| compare_versions(&version_parts(&a.1), &version_parts(&b.1)))
+        .map(|(_, _, text)| text.clone())
+}
 /// Read a `file:` URI only if it resolves to a file inside `root`.
 fn confined_file(root: Option<&std::path::Path>, href: &str) -> Option<String> {
     let root = root?;
@@ -78,7 +122,26 @@ fn run(req: Value) -> Value {
             })
             .unwrap_or_default(),
     );
+    let packages: std::sync::Arc<Vec<(String, String, String)>> = std::sync::Arc::new(
+        req.get("packages")
+            .and_then(Value::as_array)
+            .map(|list| {
+                list.iter()
+                    .filter_map(|p| {
+                        Some((
+                            p.get("name")?.as_str()?.to_owned(),
+                            p.get("version")?.as_str()?.to_owned(),
+                            p.get("text")?.as_str()?.to_owned(),
+                        ))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default(),
+    );
     let resolve = |href: &str| {
+        if let Some(text) = find_package(&packages, href) {
+            return Ok(text);
+        }
         resources.get(href).cloned().ok_or_else(|| Diagnostic {
             code: "XTSE0165".into(),
             message: format!("stylesheet module not mapped: {href}"),

@@ -234,6 +234,8 @@ pub(crate) struct ContextItem {
 #[derive(Debug)]
 pub(crate) struct Template {
     pub context_item: Option<Box<ContextItem>>,
+    /// `public`, `private`, `final` or `abstract`.
+    pub visibility: &'static str,
     pub pattern: Option<Vec<crate::pattern::Branch>>,
     pub modes: Vec<String>,
     pub priority: Option<f64>,
@@ -677,14 +679,47 @@ fn binding(n: Node<'_, '_>, parameter: bool, depth: usize) -> Result<Binding, Di
             "required is only allowed on xsl:param",
         ));
     }
+    // Global variables (also inside xsl:override) can carry a visibility, but only in XSLT 3.0 and
+    // not when static. Parameters cannot.
+    let global = n.parent_element().is_some_and(|parent| {
+        parent.tag_name().namespace() == Some(XSL)
+            && matches!(
+                parent.tag_name().name(),
+                "stylesheet" | "transform" | "package" | "override"
+            )
+    });
+    let visibility = n.attribute("visibility");
+    let is_static = n
+        .attribute("static")
+        .is_some_and(|v| matches!(v.trim(), "yes" | "true" | "1"));
+    if let Some(visibility) = visibility
+        && !declaration
+        && global
+    {
+        if is_static || xslt_version(n) < 3 {
+            return Err(static_error(
+                n,
+                "XTSE0090",
+                "visibility is not allowed here",
+            ));
+        }
+        if !matches!(
+            visibility.trim(),
+            "public" | "private" | "final" | "abstract"
+        ) {
+            return Err(static_error(n, "XTSE0020", "invalid visibility"));
+        }
+    }
     attrs(
         n,
         if declaration {
-            &["name", "select", "as", "required", "tunnel", "static"]
+            &["name", "select", "as", "required", "tunnel", "static"][..]
         } else if parameter {
-            &["name", "select", "as", "tunnel"]
+            &["name", "select", "as", "tunnel"][..]
+        } else if global {
+            &["name", "select", "as", "static", "visibility"][..]
         } else {
-            &["name", "select", "as", "static"]
+            &["name", "select", "as", "static"][..]
         },
     )?;
     let tunnel = parameter && boolean_attribute(n, "tunnel", false)?;
@@ -950,8 +985,8 @@ fn static_value(n: Node<'_, '_>, source: &str) -> Result<xpath::Value<'static>, 
     static_eval(n, &xpath::with_static_context(|| expr(n, source))?)
 }
 thread_local! {
-    /// Static variables found by `prescan_static`: name, declaring module and value.
-    static PRESCANNED: std::cell::RefCell<Vec<(String, u64, xpath::Value<'static>)>> =
+    /// Static variables found by `prescan_static`: name, declaring module, position, value.
+    static PRESCANNED: std::cell::RefCell<Vec<(String, u64, usize, xpath::Value<'static>)>> =
         const { std::cell::RefCell::new(Vec::new()) };
     static PRESCANNING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
@@ -969,9 +1004,12 @@ fn static_eval(n: Node<'_, '_>, parsed: &Expr) -> Result<xpath::Value<'static>, 
     // declares them); within one module they stay subject to declaration order.
     let module = module_fingerprint(n);
     let scanning = PRESCANNING.with(std::cell::Cell::get);
+    let at = n.range().start;
     PRESCANNED.with(|found| {
-        for (name, declared_in, value) in found.borrow().iter() {
-            if (scanning || *declared_in != module) && variables.get(name).is_none() {
+        for (name, declared_in, position, value) in found.borrow().iter() {
+            // Within a module a variable is visible only after its declaration.
+            let visible = scanning || *declared_in != module || *position < at;
+            if visible && variables.get(name).is_none() {
                 variables.insert(name.clone(), value.clone());
             }
         }
@@ -1131,7 +1169,8 @@ fn prescan_static(
                     (None, None) => vec![xpath::Item::String(String::new())],
                 };
                 let module = module_fingerprint(n);
-                PRESCANNED.with(|found| found.borrow_mut().push((name, module, value)));
+                let position = n.range().start;
+                PRESCANNED.with(|found| found.borrow_mut().push((name, module, position, value)));
             }
             _ => {}
         }
@@ -3329,15 +3368,30 @@ fn imports_of(
     for n in root.children() {
         if !(n.is_element()
             && n.tag_name().namespace() == Some(XSL)
-            && matches!(n.tag_name().name(), "import" | "include"))
+            && matches!(n.tag_name().name(), "import" | "include" | "use-package"))
             || use_when_excludes(n)?
         {
             continue;
         }
+        let using_package = n.tag_name().name() == "use-package";
         let including = n.tag_name().name() == "include";
-        let href = required(n, "href")?;
-        attrs(n, &["href"])?;
-        empty(n)?;
+        let package_key;
+        let href = if using_package {
+            // Packages are requested from the resolver by name and version range.
+            attrs(n, &["name", "package-version"])?;
+            let name = required(n, "name")?;
+            package_key = format!(
+                "package:{}@{}",
+                name.trim(),
+                n.attribute("package-version").unwrap_or("*").trim()
+            );
+            package_key.as_str()
+        } else {
+            let href = required(n, "href")?;
+            attrs(n, &["href"])?;
+            empty(n)?;
+            href
+        };
         let Some(resolver) = resolver else {
             if including {
                 // The include arm reports a missing resolver itself.
@@ -3351,9 +3405,22 @@ fn imports_of(
             }
             return Err(static_error(n, "XTSE0210", "stylesheet import is too deep"));
         }
-        let module_uri =
-            crate::uri_resolution::resolve(href, stylesheet_base_uri(n).as_deref()).ok();
-        let text = resolver(module_uri.as_deref().unwrap_or(href))?;
+        let module_uri = if using_package {
+            None
+        } else {
+            crate::uri_resolution::resolve(href, stylesheet_base_uri(n).as_deref()).ok()
+        };
+        let text = resolver(module_uri.as_deref().unwrap_or(href)).map_err(|e| {
+            if using_package {
+                static_error(
+                    n,
+                    "XTSE3000",
+                    format!("no package matches {href}: {}", e.message),
+                )
+            } else {
+                e
+            }
+        })?;
         let text = expand_shadow_attributes(&text)?.into_owned();
         let doc = crate::parse(&text, "compile")?;
         let module_root = doc.root_element();
@@ -3387,7 +3454,11 @@ fn declarations(
     depth: usize,
     inherited: Option<u32>,
 ) -> Result<(), Diagnostic> {
-    module_version(root)?;
+    let overriding =
+        root.tag_name().namespace() == Some(XSL) && root.tag_name().name() == "override";
+    if !overriding {
+        module_version(root)?;
+    }
     if root.tag_name().namespace() != Some(XSL) {
         let precedence = inherited.unwrap_or_else(|| {
             let own = *state.counter;
@@ -3457,6 +3528,66 @@ fn declarations(
             other_seen = true;
         }
         match n.tag_name().name() {
+            "use-package" => {
+                // The package itself was loaded with the imports; its overrides are declarations
+                // of this module, so they outrank the package's own components.
+                attrs(n, &["name", "package-version"])?;
+                for c in n.children().filter(|c| c.is_element()) {
+                    if c.tag_name().namespace() != Some(XSL) {
+                        return Err(static_error(
+                            c,
+                            "XTSE0010",
+                            "unexpected element in xsl:use-package",
+                        ));
+                    }
+                    match c.tag_name().name() {
+                        "accept" => {
+                            attrs(c, &["component", "names", "visibility"])?;
+                            empty(c)?;
+                        }
+                        "override" => {
+                            attrs(c, &[])?;
+                            declarations(
+                                c,
+                                &mut Declarations {
+                                    sheet,
+                                    output_properties,
+                                    mode_declarations,
+                                    functions,
+                                    keys,
+                                    attribute_sets,
+                                    character_maps,
+                                    decimal_formats,
+                                    counter,
+                                    global_precedence,
+                                    function_precedence,
+                                },
+                                resolver,
+                                depth + 1,
+                                Some(precedence),
+                            )?;
+                        }
+                        _ => {
+                            return Err(static_error(
+                                c,
+                                "XTSE0010",
+                                "xsl:use-package may contain only xsl:accept and xsl:override",
+                            ));
+                        }
+                    }
+                }
+            }
+            "expose" => {
+                attrs(n, &["component", "names", "visibility"])?;
+                empty(n)?;
+            }
+            "accept" | "override" => {
+                return Err(static_error(
+                    n,
+                    "XTSE0010",
+                    "xsl:accept and xsl:override belong inside xsl:use-package",
+                ));
+            }
             "namespace-alias" => add_namespace_alias(n, sheet, precedence)?,
             "accumulator" => add_accumulator(n, sheet, precedence)?,
             "mode" => {
@@ -3605,17 +3736,21 @@ fn declarations(
                     n,
                     &["match", "name", "mode", "priority", "as", "visibility"],
                 )?;
-                if let Some(visibility) = n.attribute("visibility") {
-                    if visibility.trim() != "private" {
-                        return Err(error(n, "only private template visibility is supported"));
+                let visibility = match n.attribute("visibility").map(str::trim) {
+                    None | Some("private") => "private",
+                    Some("public") => "public",
+                    Some("final") => "final",
+                    Some("abstract") => "abstract",
+                    Some(_) => {
+                        return Err(static_error(n, "XTSE0020", "invalid template visibility"));
                     }
-                    if n.attribute("name").is_none() {
-                        return Err(static_error(
-                            n,
-                            "XTSE0500",
-                            "template visibility requires a name",
-                        ));
-                    }
+                };
+                if n.attribute("visibility").is_some() && n.attribute("name").is_none() {
+                    return Err(static_error(
+                        n,
+                        "XTSE0500",
+                        "template visibility requires a name",
+                    ));
                 }
                 let p = n
                     .attribute("match")
@@ -3735,6 +3870,7 @@ fn declarations(
                 }
                 sheet.templates.push(Template {
                     context_item,
+                    visibility,
                     pattern: p,
                     modes,
                     priority,
@@ -4679,10 +4815,33 @@ fn module_version<'a>(root: Node<'a, '_>) -> Result<&'a str, Diagnostic> {
             )
         })?
     } else {
-        if !matches!(root.tag_name().name(), "stylesheet" | "transform") {
-            return Err(error(root, "expected xsl:stylesheet or xsl:transform"));
+        if !matches!(
+            root.tag_name().name(),
+            "stylesheet" | "transform" | "package"
+        ) {
+            return Err(error(
+                root,
+                "expected xsl:stylesheet, xsl:transform or xsl:package",
+            ));
         }
-        attrs(root, &["version"])?;
+        if root.tag_name().name() == "package" {
+            attrs(
+                root,
+                &[
+                    "version",
+                    "name",
+                    "package-version",
+                    "declared-modes",
+                    "default-mode",
+                    "default-validation",
+                    "default-collation",
+                    "input-type-annotations",
+                    "id",
+                ],
+            )?;
+        } else {
+            attrs(root, &["version"])?;
+        }
         root.attribute("version").ok_or_else(|| {
             static_error(
                 root,
@@ -4721,6 +4880,7 @@ fn module_version<'a>(root: Node<'a, '_>) -> Result<&'a str, Diagnostic> {
 fn simplified_template(root: Node<'_, '_>, precedence: u32) -> Result<Template, Diagnostic> {
     Ok(Template {
         context_item: None,
+        visibility: "private",
         pattern: Some(crate::pattern::parse(
             "/",
             namespaces(root),
@@ -4784,6 +4944,7 @@ fn compile_inner(source: &str, resolver: Option<Resolver<'_>>) -> Result<Stylesh
         functions: Default::default(),
         keys: Default::default(),
         xpath_only: xpath::xpath_only_profile(),
+        package: root.tag_name().namespace() == Some(XSL) && root.tag_name().name() == "package",
         attribute_sets: BTreeMap::new(),
         decimal_formats: Default::default(),
         document_uris: vec![],
