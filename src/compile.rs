@@ -808,7 +808,51 @@ fn text_instruction(n: Node<'_, '_>, text: &str) -> Result<Instruction, Diagnost
         Ok(Instruction::Text(text.into()))
     }
 }
+/// Evaluate a static `xsl:param`/`xsl:variable` now. It also remains an ordinary global,
+/// taking any caller-supplied value. Kept out of line so the recursive module compiler's
+/// stack frame stays small.
+#[inline(never)]
+fn register_static(n: Node<'_, '_>, b: &mut Binding) -> Result<(), Diagnostic> {
+    if !n
+        .attribute("static")
+        .is_some_and(|s| matches!(s.trim(), "yes" | "true" | "1"))
+    {
+        return Ok(());
+    }
+    let supplied = (n.tag_name().name() == "param")
+        .then(|| STATIC_OVERRIDES.with(|o| o.borrow().get(&b.name).cloned()))
+        .flatten();
+    let supplied_static = supplied.is_some();
+    let value = match (supplied, n.attribute("select")) {
+        (Some(value), _) => value,
+        (None, Some(select)) => static_value(n, select)?,
+        (None, None) => vec![xpath::Item::String(String::new())],
+    };
+    if supplied_static && let Some(expr) = constant_expr(&value) {
+        // Dynamic references must see the supplied value, not the declared default.
+        b.value = BindingValue::Select(expr);
+    }
+    STATIC_VARIABLES.with(|v| v.borrow_mut().insert(b.name.clone(), value));
+    Ok(())
+}
+/// Rebuild an expression for simple supplied static values: a string, number,
+/// boolean or the empty sequence.
+fn constant_expr(value: &xpath::Value<'_>) -> Option<xpath::Expr> {
+    match value.as_slice() {
+        [] => Some(xpath::Expr::Sequence(vec![])),
+        [xpath::Item::String(s)] => Some(xpath::Expr::String(s.clone())),
+        [xpath::Item::Number(n)] => Some(xpath::Expr::Number(n.clone())),
+        [xpath::Item::Boolean(b)] => Some(xpath::Expr::Call(
+            if *b { "true" } else { "false" }.into(),
+            vec![],
+        )),
+        _ => None,
+    }
+}
 thread_local! {
+    /// Values supplied by the caller for static `xsl:param` declarations.
+    pub(crate) static STATIC_OVERRIDES: std::cell::RefCell<std::collections::BTreeMap<String, xpath::Value<'static>>> =
+        const { std::cell::RefCell::new(std::collections::BTreeMap::new()) };
     static STATIC_VARIABLES: std::cell::RefCell<xpath::Variables<'static>> =
         std::cell::RefCell::new(xpath::Variables::new());
 }
@@ -2965,17 +3009,8 @@ fn declarations(
                 sheet.space_rules.extend(rules);
             }
             "param" | "variable" => {
-                let b = binding(n, n.tag_name().name() == "param", 0)?;
-                if n.attribute("static")
-                    .is_some_and(|s| matches!(s.trim(), "yes" | "true" | "1"))
-                {
-                    // Static variables are evaluated now, and also remain ordinary globals.
-                    let value = match n.attribute("select") {
-                        Some(select) => static_value(n, select)?,
-                        None => vec![xpath::Item::String(String::new())],
-                    };
-                    STATIC_VARIABLES.with(|v| v.borrow_mut().insert(b.name.clone(), value));
-                }
+                let mut b = binding(n, n.tag_name().name() == "param", 0)?;
+                register_static(n, &mut b)?;
                 match global_precedence.get(&b.name) {
                     Some(existing) if *existing == precedence => {
                         return Err(static_error(n, "XTSE0630", "duplicate global binding"));

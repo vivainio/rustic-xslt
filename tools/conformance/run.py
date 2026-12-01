@@ -157,13 +157,16 @@ def component_name(node):
         return f"Q{{{uri}}}{local}" if uri else local
     raise HarnessError(f"invalid catalog component name: {name}")
 
-def parameters(nodes, allow_tunnel=False, tunnel=False):
+def parameters(nodes, allow_tunnel=False, tunnel=False, statics=None):
     result, seen = {}, set()
     for p in nodes:
         if tag(p) != "param":
             raise HarnessError(f"unsupported initial-entry child: {tag(p)}")
         check_attrs(p, ["name", "select", "static", "tunnel", "as"])
-        if p.get("static", "no") != "no":
+        is_static = p.get("static", "no") in {"yes", "true", "1"}
+        if p.get("static", "no") not in {"no", "false", "0", "yes", "true", "1"}:
+            raise HarnessError("invalid catalog static flag")
+        if is_static and statics is None:
             raise HarnessError("static catalog parameters")
         flag = p.get("tunnel", "no").strip()
         if flag not in {"yes", "true", "1", "no", "false", "0"}:
@@ -197,7 +200,11 @@ def parameters(nodes, allow_tunnel=False, tunnel=False):
         if name in seen:
             raise HarnessError(f"duplicate catalog parameter: {name}")
         seen.add(name)
-        if is_tunnel == tunnel:
+        if is_static:
+            if is_tunnel:
+                raise HarnessError("static tunnel parameter")
+            statics[name] = value
+        elif is_tunnel == tunnel:
             result[name] = value
     return result
 
@@ -244,7 +251,7 @@ def environment(node, registry, seen=()):
                 raise HarnessError("resource requires a URI")
             result.setdefault("resources", {})[uri] = read_resource(part, base)
         elif kind == "param":
-            result["params"].update(parameters([part]))
+            result["params"].update(parameters([part], statics=result.setdefault("staticParams", {})))
         else:
             raise HarnessError(f"unsupported environment component: {kind}")
     return result
@@ -492,7 +499,8 @@ def run_case(case, base, registry, driver, suite_root=None):
     for env in children(case, "environment"):
         registry[id(env)] = env, base
         resolved = environment(env, registry)
-        request.update({k: v for k, v in resolved.items() if k not in {"params", "resources"}})
+        request.update({k: v for k, v in resolved.items() if k not in {"params", "resources", "staticParams"}})
+        request.setdefault("staticParams", {}).update(resolved.get("staticParams", {}))
         request["params"].update(resolved["params"])
         request.setdefault("resources", {}).update(resolved.get("resources", {}))
     test = child(case, "test")
@@ -509,7 +517,7 @@ def run_case(case, base, registry, driver, suite_root=None):
             else:
                 request.pop("stylesheetURI", None)
         elif kind == "param":
-            request["params"].update(parameters([part]))
+            request["params"].update(parameters([part], statics=request.setdefault("staticParams", {})))
         elif kind in {"initial-template", "initial-mode"}:
             check_attrs(part, ["name"])
             request["initialParams"] = parameters(part, allow_tunnel=True)

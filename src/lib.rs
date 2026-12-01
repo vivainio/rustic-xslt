@@ -252,6 +252,24 @@ impl Stylesheet {
             }
         }
     }
+    /// Run `compile` with caller-supplied values for static `xsl:param` declarations.
+    ///
+    /// Static parameters are evaluated while compiling (for `use-when` and shadow
+    /// attributes), so they cannot be passed to `transform`. Parameters that the
+    /// stylesheet does not declare static are ignored. Names are local names or `Q{uri}local`.
+    pub fn with_static_parameters<R>(
+        parameters: &std::collections::BTreeMap<String, ParameterValue>,
+        compile: impl FnOnce() -> R,
+    ) -> Result<R, Diagnostic> {
+        let mut values = std::collections::BTreeMap::new();
+        for (name, value) in parameters {
+            values.insert(name.clone(), runtime::parameter_value(value)?);
+        }
+        compile::STATIC_OVERRIDES.with(|o| *o.borrow_mut() = values);
+        let result = compile();
+        compile::STATIC_OVERRIDES.with(|o| o.borrow_mut().clear());
+        Ok(result)
+    }
     /// Compile a stylesheet whose `xsl:include` hrefs are loaded through `resolver`.
     pub fn compile_with_resolver(
         source: &str,

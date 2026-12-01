@@ -63,35 +63,52 @@ fn run(req: Value) -> Value {
             column: 0,
         })
     };
-    let compiled = if req
-        .get("xpathOnly")
-        .and_then(Value::as_bool)
-        .unwrap_or(false)
-    {
-        #[cfg(feature = "conformance")]
-        {
-            Stylesheet::compile_xpath_test_stylesheet(string("stylesheet"))
+    let mut statics = std::collections::BTreeMap::new();
+    if let Some(params) = req.get("staticParams").and_then(Value::as_object) {
+        for (k, v) in params {
+            match parameter(v) {
+                Ok(value) => {
+                    statics.insert(k.clone(), value);
+                }
+                Err(e) => return json!({"diagnostics":[diagnostic(e)]}),
+            }
         }
-        #[cfg(not(feature = "conformance"))]
+    }
+    let compile = || {
+        if req
+            .get("xpathOnly")
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
         {
-            Err(rust_xslt::Diagnostic {
-                code: "RUST_XSLT_UNSUPPORTED".into(),
-                message: "XPath test profile requires the conformance feature".into(),
-                phase: "compile",
-                line: 0,
-                column: 0,
-            })
-        }
-    } else if let Some(uri) = req.get("stylesheetURI").and_then(Value::as_str) {
-        if resources.is_empty() {
-            Stylesheet::compile_with_base_uri(string("stylesheet"), uri)
+            #[cfg(feature = "conformance")]
+            {
+                Stylesheet::compile_xpath_test_stylesheet(string("stylesheet"))
+            }
+            #[cfg(not(feature = "conformance"))]
+            {
+                Err(rust_xslt::Diagnostic {
+                    code: "RUST_XSLT_UNSUPPORTED".into(),
+                    message: "XPath test profile requires the conformance feature".into(),
+                    phase: "compile",
+                    line: 0,
+                    column: 0,
+                })
+            }
+        } else if let Some(uri) = req.get("stylesheetURI").and_then(Value::as_str) {
+            if resources.is_empty() {
+                Stylesheet::compile_with_base_uri(string("stylesheet"), uri)
+            } else {
+                Stylesheet::compile_with_base_uri_and_resolver(string("stylesheet"), uri, &resolve)
+            }
+        } else if resources.is_empty() {
+            Stylesheet::compile(string("stylesheet"))
         } else {
-            Stylesheet::compile_with_base_uri_and_resolver(string("stylesheet"), uri, &resolve)
+            Stylesheet::compile_with_resolver(string("stylesheet"), &resolve)
         }
-    } else if resources.is_empty() {
-        Stylesheet::compile(string("stylesheet"))
-    } else {
-        Stylesheet::compile_with_resolver(string("stylesheet"), &resolve)
+    };
+    let compiled = match Stylesheet::with_static_parameters(&statics, compile) {
+        Ok(result) => result,
+        Err(e) => return json!({"diagnostics":[diagnostic(e)]}),
     };
     let sheet = match compiled {
         Ok(s) => s,

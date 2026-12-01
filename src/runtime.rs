@@ -1091,7 +1091,7 @@ fn copied_leaf(node: XNode<'_>, output: &mut Output) -> Result<(), Diagnostic> {
         Ok(())
     }
 }
-fn parameter_value<'a>(value: &crate::ParameterValue) -> Result<Value<'a>, Diagnostic> {
+pub(crate) fn parameter_value<'a>(value: &crate::ParameterValue) -> Result<Value<'a>, Diagnostic> {
     use crate::{ParameterValue as P, number::Number};
     Ok(match value {
         P::Empty => vec![],
