@@ -4560,6 +4560,10 @@
     ],
     [
       "copy",
+      "copy-5101"
+    ],
+    [
+      "copy",
       "copy-5201"
     ],
     [
@@ -9085,6 +9089,14 @@
     [
       "higher-order-functions",
       "higher-order-functions-069"
+    ],
+    [
+      "higher-order-functions",
+      "higher-order-functions-071"
+    ],
+    [
+      "higher-order-functions",
+      "higher-order-functions-072"
     ],
     [
       "higher-order-functions",
@@ -22635,6 +22647,10 @@
       "strip-space-028"
     ],
     [
+      "strip-space",
+      "strip-space-029"
+    ],
+    [
       "system-property",
       "system-property-001"
     ],
@@ -24185,6 +24201,82 @@
     [
       "whitespace",
       "whitespace-027"
+    ],
+    [
+      "xml-to-json",
+      "xml-to-json-A001"
+    ],
+    [
+      "xml-to-json",
+      "xml-to-json-A002"
+    ],
+    [
+      "xml-to-json",
+      "xml-to-json-A003"
+    ],
+    [
+      "xml-to-json",
+      "xml-to-json-A004"
+    ],
+    [
+      "xml-to-json",
+      "xml-to-json-A005"
+    ],
+    [
+      "xml-to-json",
+      "xml-to-json-A006"
+    ],
+    [
+      "xml-to-json",
+      "xml-to-json-A007"
+    ],
+    [
+      "xml-to-json",
+      "xml-to-json-A008"
+    ],
+    [
+      "xml-to-json",
+      "xml-to-json-A009"
+    ],
+    [
+      "xml-to-json",
+      "xml-to-json-A010"
+    ],
+    [
+      "xml-to-json",
+      "xml-to-json-A011"
+    ],
+    [
+      "xml-to-json",
+      "xml-to-json-A012"
+    ],
+    [
+      "xml-to-json",
+      "xml-to-json-A013"
+    ],
+    [
+      "xml-to-json",
+      "xml-to-json-A014"
+    ],
+    [
+      "xml-to-json",
+      "xml-to-json-A015"
+    ],
+    [
+      "xml-to-json",
+      "xml-to-json-A016"
+    ],
+    [
+      "xml-to-json",
+      "xml-to-json-A017"
+    ],
+    [
+      "xml-to-json",
+      "xml-to-json-A018"
+    ],
+    [
+      "xml-to-json",
+      "xml-to-json-A019"
     ],
     [
       "xml-to-json",
