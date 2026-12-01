@@ -236,7 +236,23 @@
   "passing_cases": [
     [
       "accessor",
+      "accessor-001"
+    ],
+    [
+      "accessor",
       "accessor-002"
+    ],
+    [
+      "accessor",
+      "accessor-003"
+    ],
+    [
+      "accessor",
+      "accessor-004"
+    ],
+    [
+      "accessor",
+      "accessor-005"
     ],
     [
       "accessor",
@@ -261,6 +277,18 @@
     [
       "accessor",
       "accessor-012"
+    ],
+    [
+      "accessor",
+      "accessor-013"
+    ],
+    [
+      "accessor",
+      "accessor-014"
+    ],
+    [
+      "accessor",
+      "accessor-015"
     ],
     [
       "accessor",
@@ -321,6 +349,66 @@
     [
       "accessor",
       "accessor-036"
+    ],
+    [
+      "accessor",
+      "accessor-037"
+    ],
+    [
+      "accessor",
+      "accessor-038"
+    ],
+    [
+      "accessor",
+      "accessor-050"
+    ],
+    [
+      "accessor",
+      "accessor-051"
+    ],
+    [
+      "accessor",
+      "accessor-052"
+    ],
+    [
+      "accessor",
+      "accessor-053"
+    ],
+    [
+      "accessor",
+      "accessor-054"
+    ],
+    [
+      "accessor",
+      "accessor-055"
+    ],
+    [
+      "accessor",
+      "accessor-056"
+    ],
+    [
+      "accessor",
+      "accessor-058"
+    ],
+    [
+      "accessor",
+      "accessor-059"
+    ],
+    [
+      "accessor",
+      "accessor-060"
+    ],
+    [
+      "accessor",
+      "accessor-061"
+    ],
+    [
+      "accessor",
+      "accessor-062"
+    ],
+    [
+      "accessor",
+      "accessor-063"
     ],
     [
       "accumulator",
@@ -832,6 +920,10 @@
     ],
     [
       "as",
+      "as-1201"
+    ],
+    [
+      "as",
       "as-1202"
     ],
     [
@@ -928,6 +1020,10 @@
     ],
     [
       "attribute",
+      "attribute-0002"
+    ],
+    [
+      "attribute",
       "attribute-0003"
     ],
     [
@@ -937,6 +1033,10 @@
     [
       "attribute",
       "attribute-0401"
+    ],
+    [
+      "attribute",
+      "attribute-0601"
     ],
     [
       "attribute",
@@ -961,6 +1061,10 @@
     [
       "attribute",
       "attribute-0805"
+    ],
+    [
+      "attribute",
+      "attribute-0806"
     ],
     [
       "attribute",
@@ -1604,6 +1708,10 @@
     ],
     [
       "axes",
+      "axes-052"
+    ],
+    [
+      "axes",
       "axes-053"
     ],
     [
@@ -1617,6 +1725,14 @@
     [
       "axes",
       "axes-056"
+    ],
+    [
+      "axes",
+      "axes-057"
+    ],
+    [
+      "axes",
+      "axes-058"
     ],
     [
       "axes",
@@ -1856,6 +1972,10 @@
     ],
     [
       "axes",
+      "axes-120"
+    ],
+    [
+      "axes",
       "axes-121"
     ],
     [
@@ -1885,6 +2005,10 @@
     [
       "axes",
       "axes-128"
+    ],
+    [
+      "axes",
+      "axes-129"
     ],
     [
       "axes",
@@ -2020,7 +2144,15 @@
     ],
     [
       "axes",
+      "axes-164"
+    ],
+    [
+      "axes",
       "axes-165"
+    ],
+    [
+      "axes",
+      "axes-166"
     ],
     [
       "axes",
@@ -2033,6 +2165,10 @@
     [
       "axes",
       "axes-169"
+    ],
+    [
+      "axes",
+      "axes-170"
     ],
     [
       "axes",
@@ -2824,6 +2960,14 @@
     ],
     [
       "bug",
+      "bug-0501"
+    ],
+    [
+      "bug",
+      "bug-0502"
+    ],
+    [
+      "bug",
       "bug-0701"
     ],
     [
@@ -2904,6 +3048,10 @@
     ],
     [
       "bug",
+      "bug-2201"
+    ],
+    [
+      "bug",
       "bug-2301"
     ],
     [
@@ -2933,6 +3081,14 @@
     [
       "bug",
       "bug-3001"
+    ],
+    [
+      "bug",
+      "bug-3101"
+    ],
+    [
+      "bug",
+      "bug-3102"
     ],
     [
       "bug",
@@ -3712,6 +3868,18 @@
     ],
     [
       "copy",
+      "copy-0609"
+    ],
+    [
+      "copy",
+      "copy-0610"
+    ],
+    [
+      "copy",
+      "copy-0611"
+    ],
+    [
+      "copy",
       "copy-0701"
     ],
     [
@@ -3765,6 +3933,10 @@
     [
       "copy",
       "copy-1210"
+    ],
+    [
+      "copy",
+      "copy-1211"
     ],
     [
       "copy",
@@ -3893,6 +4065,10 @@
     [
       "copy",
       "copy-3401"
+    ],
+    [
+      "copy",
+      "copy-3501"
     ],
     [
       "copy",
@@ -4033,6 +4209,10 @@
     [
       "copy",
       "copy-4901"
+    ],
+    [
+      "copy",
+      "copy-5201"
     ],
     [
       "copy",
@@ -5176,11 +5356,31 @@
     ],
     [
       "element",
+      "element-0305"
+    ],
+    [
+      "element",
+      "element-0306"
+    ],
+    [
+      "element",
       "element-0307"
     ],
     [
       "element",
       "element-0308"
+    ],
+    [
+      "element",
+      "element-0310"
+    ],
+    [
+      "element",
+      "element-0311"
+    ],
+    [
+      "element",
+      "element-0312"
     ],
     [
       "error",
@@ -6957,6 +7157,10 @@
     [
       "expression",
       "expression-0930"
+    ],
+    [
+      "expression",
+      "expression-0931"
     ],
     [
       "expression",
@@ -8932,6 +9136,14 @@
     ],
     [
       "key",
+      "key-025"
+    ],
+    [
+      "key",
+      "key-026"
+    ],
+    [
+      "key",
       "key-027"
     ],
     [
@@ -8992,6 +9204,10 @@
     ],
     [
       "key",
+      "key-042"
+    ],
+    [
+      "key",
       "key-043"
     ],
     [
@@ -9041,6 +9257,10 @@
     [
       "key",
       "key-056"
+    ],
+    [
+      "key",
+      "key-058"
     ],
     [
       "key",
@@ -9273,6 +9493,14 @@
     [
       "lre",
       "lre-024"
+    ],
+    [
+      "lre",
+      "lre-027"
+    ],
+    [
+      "lre",
+      "lre-028"
     ],
     [
       "lre",
@@ -11068,6 +11296,10 @@
     ],
     [
       "namespace",
+      "namespace-0201"
+    ],
+    [
+      "namespace",
       "namespace-0202"
     ],
     [
@@ -11084,11 +11316,35 @@
     ],
     [
       "namespace",
+      "namespace-0601"
+    ],
+    [
+      "namespace",
+      "namespace-0602"
+    ],
+    [
+      "namespace",
+      "namespace-0603"
+    ],
+    [
+      "namespace",
+      "namespace-0701"
+    ],
+    [
+      "namespace",
       "namespace-0801"
     ],
     [
       "namespace",
       "namespace-0802"
+    ],
+    [
+      "namespace",
+      "namespace-0901"
+    ],
+    [
+      "namespace",
+      "namespace-0902"
     ],
     [
       "namespace",
@@ -11108,11 +11364,35 @@
     ],
     [
       "namespace",
+      "namespace-0907"
+    ],
+    [
+      "namespace",
+      "namespace-0908"
+    ],
+    [
+      "namespace",
+      "namespace-0909"
+    ],
+    [
+      "namespace",
+      "namespace-0910"
+    ],
+    [
+      "namespace",
+      "namespace-0911"
+    ],
+    [
+      "namespace",
       "namespace-0912"
     ],
     [
       "namespace",
       "namespace-1101"
+    ],
+    [
+      "namespace",
+      "namespace-1103"
     ],
     [
       "namespace",
@@ -11160,7 +11440,15 @@
     ],
     [
       "namespace",
+      "namespace-1801"
+    ],
+    [
+      "namespace",
       "namespace-1901"
+    ],
+    [
+      "namespace",
+      "namespace-2101"
     ],
     [
       "namespace",
@@ -11225,6 +11513,10 @@
     [
       "namespace",
       "namespace-2801"
+    ],
+    [
+      "namespace",
+      "namespace-2901"
     ],
     [
       "namespace",
@@ -11512,6 +11804,10 @@
     ],
     [
       "namespace",
+      "namespace-3301"
+    ],
+    [
+      "namespace",
       "namespace-3302"
     ],
     [
@@ -11652,11 +11948,19 @@
     ],
     [
       "namespace",
+      "namespace-4302"
+    ],
+    [
+      "namespace",
       "namespace-4401"
     ],
     [
       "namespace",
       "namespace-4501"
+    ],
+    [
+      "namespace",
+      "namespace-4601"
     ],
     [
       "namespace",
@@ -11676,6 +11980,10 @@
     ],
     [
       "namespace",
+      "namespace-5201"
+    ],
+    [
+      "namespace",
       "namespace-5301"
     ],
     [
@@ -11685,6 +11993,18 @@
     [
       "namespace",
       "namespace-5501"
+    ],
+    [
+      "namespace",
+      "namespace-5601"
+    ],
+    [
+      "namespace",
+      "namespace-5602"
+    ],
+    [
+      "namespace",
+      "namespace-5701"
     ],
     [
       "namespace",
@@ -11945,6 +12265,10 @@
     [
       "node",
       "node-1502"
+    ],
+    [
+      "node",
+      "node-1601"
     ],
     [
       "node",
@@ -14048,6 +14372,10 @@
     ],
     [
       "position",
+      "position-1601"
+    ],
+    [
+      "position",
       "position-1602"
     ],
     [
@@ -14300,6 +14628,10 @@
     ],
     [
       "position",
+      "position-4901"
+    ],
+    [
+      "position",
       "position-5001"
     ],
     [
@@ -14385,6 +14717,10 @@
     [
       "position",
       "position-6501"
+    ],
+    [
+      "position",
+      "position-6601"
     ],
     [
       "position",
@@ -20056,6 +20392,10 @@
     ],
     [
       "sequence",
+      "sequence-0113"
+    ],
+    [
+      "sequence",
       "sequence-0114"
     ],
     [
@@ -20336,7 +20676,51 @@
     ],
     [
       "snapshot",
+      "snapshot-0101a"
+    ],
+    [
+      "snapshot",
+      "snapshot-0101b"
+    ],
+    [
+      "snapshot",
+      "snapshot-0101c"
+    ],
+    [
+      "snapshot",
+      "snapshot-0101d"
+    ],
+    [
+      "snapshot",
+      "snapshot-0101e"
+    ],
+    [
+      "snapshot",
+      "snapshot-0101f"
+    ],
+    [
+      "snapshot",
       "snapshot-0105"
+    ],
+    [
+      "snapshot",
+      "snapshot-0108"
+    ],
+    [
+      "snapshot",
+      "snapshot-0109"
+    ],
+    [
+      "snapshot",
+      "snapshot-0110"
+    ],
+    [
+      "snapshot",
+      "snapshot-0111"
+    ],
+    [
+      "snapshot",
+      "snapshot-0112"
     ],
     [
       "sort",
