@@ -59,6 +59,11 @@ NEMSIS `17e66ed7`, HL7 C-CDA 2.1 `6d3ed96`, HL7 CDA Examples `76619b2`) with Sax
 | HL7 CDA Examples 3.0 / 4.0, errors phase | 3,675 / 3,400 rules fired, 4 failures each, agree with SaxonC |
 | HL7 CDA Examples 3.0 warnings phase | 2,501 rules fired, 1,423 failures |
 | Fixed-ISO vs SchXslt2 comparison (`compare_cda_compilers.py`) | 137 documents, 1,436 findings, no differences |
+| CEN EN16931 UBL rules (`reference_cen.py`) | 51 pass, 0 fail |
+| CII binding, 15 upstream and 3 invalid invoices (`reference_cii.py`) | 107 pass, 0 fail |
+| SVRL and Schematron-constraints schemas (`reference_svrl.py`) | 16 pass, 0 fail |
+| NIEM Schematron-in-XSD rules (`reference_niem.py`) | 12 pass, 0 fail, 1 documented Saxon limitation |
+| Peppol scaling (`reference_peppol_scale.py`) | 12 pass, 0 fail |
 
 The DocBook xslTNG stylesheet stages (`run.py`) improved a lot: at the start of the conformance work
 2 stages passed or ran and 10 were blocked; now 2 pass, 1 is degraded (XInclude extension) and 9 run
@@ -66,7 +71,7 @@ to completion (no output oracle), and only the full `docbook.xsl` is blocked, on
 (a nested transformation driven by an options map). Reaching that point needed namespace nodes,
 `fn:random-number-generator`, `fn:parse-xml`, static variables visible across modules in document
 order, `xsl:import` after `xsl:include` and inside included modules, body-valued `xsl:iterate`
-parameters, and `processing-instruction(name)` sequence types. Not re-run: the CEN/CII and NIEM probes.
+parameters, and `processing-instruction(name)` sequence types.
 
 ## Decision
 
