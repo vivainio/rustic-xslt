@@ -27,10 +27,9 @@ The Rust test suite (`cargo test --all-features`) passes.
 
 ## Known limits and blockers
 
-- Stylesheet-function native recursion is capped (at most 13 levels); the
-  constructor-body nesting limit is 2 on targets without guarded stack growth
-  (only Unix x86-64/AArch64 have it). Deeply recursive schemas can fail with
-  `XPDY0130`. A shared trampoline is the real fix.
+- Stylesheet-function recursion is bounded by `Limits::max_depth` (default 1000) on targets with
+  guarded stack growth (Unix x86-64/AArch64). Other targets keep conservative fixed caps (13
+  function levels, 2 for instruction-bodied functions) and can still report `XPDY0130`.
 - Select-based accumulators work on unstreamed trees only. Sequence-constructor
   accumulator rules and record-streamed accumulators are unsupported.
 - Repeated queries re-traverse the tree; large documents are slow without
@@ -42,6 +41,12 @@ The Rust test suite (`cargo test --all-features`) passes.
 - Streaming, schema-aware XSLT and 2025-only Schematron features are out of scope.
 - Errors surface as diagnostics and are never reported as a valid document.
   Pipelines can opt in to rejecting inputs that match no schema rule.
+
+## Not re-verified since the later engine changes
+
+After this report the engine gained namespace nodes, static parameters, shadow attributes,
+`xsl:merge`, deeper function recursion and stable document order. The external probes below have
+not been re-run since.
 
 ## Not re-verified at this checkpoint
 

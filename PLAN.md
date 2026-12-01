@@ -1,6 +1,9 @@
 # Rust XSLT engine port
 
 > The Schematron milestone is complete: see [SCHEMATRON_STATUS.md](SCHEMATRON_STATUS.md).
+> XSLT 3.0 conformance (pinned W3C suite, `tools/conformance`): 6,085 passing cases gated; the
+> remaining gaps are mostly packages (~365 cases), error-code mismatches (~95), `fn:serialize`,
+> schema-aware and streaming features, and Unicode-property sets that need a compact integer range.
 > Next priorities: (1) measure real conformance with the QT3/XSLT suites and fix
 > the incomplete external checkout; (2) remove structural limits (function
 > recursion cap, tree re-traversal); (3) drive features from a real workload.
