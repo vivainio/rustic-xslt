@@ -12880,6 +12880,14 @@
     ],
     [
       "merge",
+      "merge-046"
+    ],
+    [
+      "merge",
+      "merge-046a"
+    ],
+    [
+      "merge",
       "merge-046b"
     ],
     [
@@ -12905,6 +12913,10 @@
     [
       "merge",
       "merge-061"
+    ],
+    [
+      "merge",
+      "merge-064"
     ],
     [
       "merge",
@@ -24084,6 +24096,10 @@
     ],
     [
       "sort",
+      "sort-028"
+    ],
+    [
+      "sort",
       "sort-030"
     ],
     [
@@ -24389,6 +24405,10 @@
     [
       "static",
       "static-017"
+    ],
+    [
+      "static",
+      "static-018"
     ],
     [
       "static",
@@ -26093,6 +26113,10 @@
     [
       "use-when",
       "use-when-0410"
+    ],
+    [
+      "use-when",
+      "use-when-0411"
     ],
     [
       "use-when",
