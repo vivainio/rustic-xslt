@@ -1029,6 +1029,15 @@ fn register_static(n: Node<'_, '_>, b: &mut Binding) -> Result<(), Diagnostic> {
     {
         return Ok(());
     }
+    if n.children()
+        .any(|c| c.is_element() || c.is_text() && !xml_space(c.text().unwrap_or_default()))
+    {
+        return Err(static_error(
+            n,
+            "XTSE0010",
+            "a static variable or parameter must not have content",
+        ));
+    }
     let supplied = (n.tag_name().name() == "param")
         .then(|| STATIC_OVERRIDES.with(|o| o.borrow().get(&b.name).cloned()))
         .flatten();
@@ -1063,6 +1072,8 @@ fn constant_expr(value: &xpath::Value<'_>) -> Option<xpath::Expr> {
     }
 }
 thread_local! {
+    /// Depth of lexically enclosing xsl:iterate instructions.
+    static ITERATE_DEPTH: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     /// Values supplied by the caller for static `xsl:param` declarations.
     pub(crate) static STATIC_OVERRIDES: std::cell::RefCell<std::collections::BTreeMap<String, xpath::Value<'static>>> =
         const { std::cell::RefCell::new(std::collections::BTreeMap::new()) };
@@ -2675,12 +2686,22 @@ fn body(
                             }
                         }
                         hoist_body_bindings(&mut params, &mut out);
+                        ITERATE_DEPTH.with(|d| d.set(d.get() + 1));
+                        let iterated = body(n, depth + 1, false);
+                        ITERATE_DEPTH.with(|d| d.set(d.get() - 1));
                         out.push(Instruction::Iterate {
                             select: expr(n, required(n, "select")?)?,
                             params,
                             on_completion,
-                            body: body(n, depth + 1, false)?,
+                            body: iterated?,
                         });
+                    }
+                    "next-iteration" | "break" if ITERATE_DEPTH.with(std::cell::Cell::get) == 0 => {
+                        return Err(static_error(
+                            n,
+                            "XTSE0010",
+                            "xsl:next-iteration and xsl:break must be inside xsl:iterate",
+                        ));
                     }
                     "next-iteration" => {
                         attrs(n, &[])?;
@@ -2705,6 +2726,7 @@ fn body(
                         attrs(n, &["select", "regex", "flags"])?;
                         let mut matching = None;
                         let mut non_matching = None;
+                        let mut fallback_seen = false;
                         for c in n.children() {
                             if c.is_text() && !xml_space(c.text().unwrap_or_default()) {
                                 return Err(static_error(
@@ -2723,6 +2745,13 @@ fn body(
                                     "unexpected element in xsl:analyze-string",
                                 ));
                             }
+                            if fallback_seen {
+                                return Err(static_error(
+                                    c,
+                                    "XTSE0010",
+                                    "xsl:fallback must be the last child of xsl:analyze-string",
+                                ));
+                            }
                             match c.tag_name().name() {
                                 "matching-substring"
                                     if matching.is_none() && non_matching.is_none() =>
@@ -2734,7 +2763,7 @@ fn body(
                                     attrs(c, &[])?;
                                     non_matching = Some(body(c, depth + 1, false)?);
                                 }
-                                "fallback" => {}
+                                "fallback" => fallback_seen = true,
                                 _ => {
                                     return Err(static_error(
                                         c,
@@ -5862,6 +5891,7 @@ fn compile_inner(source: &str, resolver: Option<Resolver<'_>>) -> Result<Stylesh
     PRESCANNED.with(|found| found.borrow_mut().clear());
     USED_MODES.with(|used| used.borrow_mut().clear());
     SORT_KEY_FUNCTIONS.with(|list| list.borrow_mut().clear());
+    ITERATE_DEPTH.with(|d| d.set(0));
     GLOBAL_CONTEXT_MODULES.with(|seen| seen.borrow_mut().clear());
     IN_USED_PACKAGE.with(|d| d.set(0));
     EXPORTS.with(|exports| exports.borrow_mut().clear());

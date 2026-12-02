@@ -86,3 +86,61 @@ fn any_xslt_element_may_carry_a_version() {
     .unwrap();
     assert_eq!(sheet.transform("<r/>").unwrap(), "yes");
 }
+
+fn compile_error(body: &str) -> String {
+    Stylesheet::compile(&format!(
+        r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">{body}</xsl:stylesheet>"#
+    ))
+    .err()
+    .map(|e| e.code)
+    .unwrap_or_default()
+}
+#[test]
+fn iteration_control_must_be_lexically_inside_iterate() {
+    let call = r#"<xsl:template match="/"><xsl:iterate select="1"><xsl:call-template name="c"/></xsl:iterate></xsl:template>"#;
+    assert_eq!(
+        compile_error(&format!(
+            "{call}<xsl:template name=\"c\"><xsl:break/></xsl:template>"
+        )),
+        "XTSE0010"
+    );
+    assert_eq!(
+        compile_error(&format!(
+            "{call}<xsl:template name=\"c\"><xsl:next-iteration/></xsl:template>"
+        )),
+        "XTSE0010"
+    );
+    assert_eq!(
+        compile_error(
+            r#"<xsl:template match="/"><xsl:iterate select="1"><xsl:if test="true()"><xsl:break/></xsl:if></xsl:iterate></xsl:template>"#
+        ),
+        ""
+    );
+}
+#[test]
+fn analyze_string_fallback_must_come_last() {
+    let sheet = |inner: &str| {
+        compile_error(&format!(
+            r#"<xsl:template match="/"><xsl:analyze-string select="'a'" regex="a">{inner}</xsl:analyze-string></xsl:template>"#
+        ))
+    };
+    assert_eq!(
+        sheet("<xsl:matching-substring/><xsl:fallback/><xsl:non-matching-substring/>"),
+        "XTSE0010"
+    );
+    assert_eq!(
+        sheet("<xsl:matching-substring/><xsl:non-matching-substring/><xsl:fallback/>"),
+        ""
+    );
+}
+#[test]
+fn static_declarations_must_not_have_content() {
+    assert_eq!(
+        compile_error(r#"<xsl:param name="p" static="yes">text</xsl:param>"#),
+        "XTSE0010"
+    );
+    assert_eq!(
+        compile_error(r#"<xsl:variable name="v" static="yes" select="1"/>"#),
+        ""
+    );
+}
