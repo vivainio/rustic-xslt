@@ -6648,6 +6648,22 @@
     ],
     [
       "error",
+      "error-0500a"
+    ],
+    [
+      "error",
+      "error-0500b"
+    ],
+    [
+      "error",
+      "error-0500c"
+    ],
+    [
+      "error",
+      "error-0500d"
+    ],
+    [
+      "error",
       "error-0505a"
     ],
     [
@@ -10449,6 +10465,10 @@
     [
       "iterate",
       "iterate-007"
+    ],
+    [
+      "iterate",
+      "iterate-009"
     ],
     [
       "iterate",
