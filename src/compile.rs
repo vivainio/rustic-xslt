@@ -13,6 +13,8 @@ pub(crate) enum Instruction {
     /// Text with `{expression}` value templates (expand-text).
     TextValue(Vec<Expr>),
     Value(Expr, Option<Vec<Expr>>, Option<bool>),
+    /// `disable-output-escaping`: the text its instructions write is output unescaped.
+    Unescaped(Vec<Instruction>),
     ValueBody(Content),
     Apply(Expr, String, Vec<Sort>, Vec<Binding>),
     Copy {
@@ -1122,6 +1124,7 @@ pub(crate) fn raw_result_body(body: &[Instruction]) -> bool {
         | Instruction::ValueBody(_)
         | Instruction::Comment(_)
         | Instruction::Message(..)
+        | Instruction::Unescaped(_)
         | Instruction::AssertFailure(_)
         | Instruction::UseSets(_)
         | Instruction::Iterate { .. }
@@ -2227,7 +2230,7 @@ fn body(
                         ));
                     }
                     "text" => {
-                        attrs(n, &[])?;
+                        attrs(n, &["disable-output-escaping"])?;
                         if n.children().any(|c| c.is_element()) {
                             return Err(error(n, "xsl:text cannot contain elements"));
                         }
@@ -2236,10 +2239,20 @@ fn body(
                             .filter(|c| c.is_text())
                             .filter_map(|c| c.text())
                             .collect();
-                        out.push(text_instruction(n, &text)?);
+                        let instruction = text_instruction(n, &text)?;
+                        if boolean_attribute(n, "disable-output-escaping", false)? {
+                            out.push(Instruction::Unescaped(vec![instruction]));
+                        } else {
+                            out.push(instruction);
+                        }
                     }
                     "value-of" => {
-                        attrs(n, &["select", "separator", "version"])?;
+                        attrs(
+                            n,
+                            &["select", "separator", "version", "disable-output-escaping"],
+                        )?;
+                        let unescaped = boolean_attribute(n, "disable-output-escaping", false)?;
+                        let first = out.len();
                         let local_backwards = match unqualified_attribute(n, "version") {
                             None => None,
                             Some("1.0") => Some(true),
@@ -2272,6 +2285,10 @@ fn body(
                                 ));
                             }
                             out.push(Instruction::ValueBody(content(n, depth + 1)?));
+                        }
+                        if unescaped {
+                            let wrapped = out.split_off(first);
+                            out.push(Instruction::Unescaped(wrapped));
                         }
                     }
                     "apply-templates" => {
@@ -6739,7 +6756,8 @@ fn validate(sheet: &Stylesheet) -> Result<(), Diagnostic> {
                 }
                 Instruction::WherePopulated(body)
                 | Instruction::OnEmpty(body)
-                | Instruction::OnNonEmpty(body) => {
+                | Instruction::OnNonEmpty(body)
+                | Instruction::Unescaped(body) => {
                     instructions(body, scope.clone(), templates)?;
                 }
                 Instruction::Populated { main, .. } => {

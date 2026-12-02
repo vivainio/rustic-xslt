@@ -116,6 +116,8 @@ enum Task<'a> {
     Close,
     FinishCapture(Capture, Output),
     RestoreRaw(bool),
+    /// Restore the previous unescaped-text mode of the output.
+    Escaping(bool),
     Parameters(&'a Template, usize, Variables<'a>, Frame<'a>),
     Arguments(&'a Template, &'a [Binding], usize, Supplied<'a>, Frame<'a>),
     EvaluateBinding(&'a Binding, Frame<'a>, BindNext<'a>),
@@ -2294,6 +2296,7 @@ fn run_tasks_inner<'a>(
                             | Instruction::Text(_)
                             | Instruction::TextValue(_)
                             | Instruction::Value(..)
+                            | Instruction::Unescaped(_)
                             | Instruction::ValueBody(_)
                             | Instruction::Comment(_)
                             | Instruction::Pi(..)
@@ -3679,6 +3682,22 @@ fn run_tasks_inner<'a>(
                             ));
                         }
                     }
+                    Instruction::Unescaped(inner) => {
+                        let previous = output.set_unescaped(true);
+                        tasks.push(Task::Escaping(previous));
+                        tasks.push(Task::Body(
+                            inner,
+                            0,
+                            Frame {
+                                focus,
+                                env,
+                                depth: depth + 1,
+                                mode,
+                                tunnel: tunnel.clone(),
+                                rule,
+                            },
+                        ));
+                    }
                     Instruction::Choose(branches) => {
                         for (test, body) in branches {
                             if test
@@ -3950,6 +3969,9 @@ fn run_tasks_inner<'a>(
                 finish_capture(kind, value, &mut output, budget)?;
             }
             Task::RestoreRaw(was_raw) => restore_raw(&mut captures, was_raw),
+            Task::Escaping(previous) => {
+                output.set_unescaped(previous);
+            }
             Task::Close => output.end()?,
             Task::Iterate(instruction, items, index, params, frame) => {
                 let Instruction::Iterate {

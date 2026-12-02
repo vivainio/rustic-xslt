@@ -297,6 +297,11 @@ fn safe_global_body(body: &[Instruction]) -> Result<(), Diagnostic> {
             | Instruction::Populated { .. } => {
                 return Err(unsupported("xsl:on-empty is not supported when streaming"));
             }
+            Instruction::Unescaped(_) => {
+                return Err(unsupported(
+                    "disable-output-escaping is not supported when streaming",
+                ));
+            }
             Instruction::UseSets(_) => {
                 return Err(unsupported(
                     "attribute sets are not supported when streaming",
@@ -444,6 +449,11 @@ fn validate(sheet: &Stylesheet, options: &StreamOptions) -> Result<Vec<Name>, Di
                         safe_content(c, &mut bodies)?;
                     }
                     Instruction::Text(_) => {}
+                    Instruction::Unescaped(_) => {
+                        return Err(unsupported(
+                            "disable-output-escaping is not supported when streaming",
+                        ));
+                    }
                     Instruction::TextValue(_) => {
                         return Err(unsupported(
                             "text value templates are not supported when streaming",

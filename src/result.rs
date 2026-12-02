@@ -308,6 +308,8 @@ pub(crate) struct Output {
     document: bool,
     /// Built for a temporary tree (variable content and the like) rather than a result.
     temporary: bool,
+    /// `disable-output-escaping` is in effect: text is written verbatim.
+    unescaped: bool,
     simple: Option<Simple>,
     adjacent_atomic: bool,
     markup: Markup,
@@ -403,6 +405,7 @@ impl Output {
             stack: vec![],
             document: false,
             temporary: false,
+            unescaped: false,
             simple: None,
             adjacent_atomic: false,
             markup: Markup::Xml,
@@ -484,6 +487,11 @@ impl Output {
     }
     pub fn is_temporary(&self) -> bool {
         self.temporary
+    }
+    /// Switch verbatim text on or off, returning the previous setting. Text of a temporary tree
+    /// is never unescaped: the setting only matters for the result being serialized.
+    pub fn set_unescaped(&mut self, on: bool) -> bool {
+        std::mem::replace(&mut self.unescaped, on)
     }
     pub fn document_content(&self) -> bool {
         self.document && self.stack.is_empty()
@@ -966,7 +974,7 @@ impl Output {
                 .replace("]]>", "]]]]><![CDATA[>")
                 .replace('\r', "]]>&#13;<![CDATA[");
             self.push(&format!("<![CDATA[{safe}]]>"))
-        } else if self.text || raw {
+        } else if self.text || raw || self.unescaped && !self.temporary {
             let map = self.char_map.clone();
             if map.is_empty() {
                 return self.push(s);
