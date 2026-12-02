@@ -144,3 +144,20 @@ fn static_declarations_must_not_have_content() {
         ""
     );
 }
+
+#[test]
+fn decimal_format_conflicts_matter_only_at_the_highest_precedence() {
+    let format = |extra: &str| {
+        format!(
+            r#"<xsl:decimal-format name="q" decimal-separator="," grouping-separator="."/>{extra}"#
+        )
+    };
+    assert_eq!(
+        compile_error(&format(
+            r#"<xsl:decimal-format name="q" decimal-separator="."/>"#
+        )),
+        "XTSE1290"
+    );
+    // Identical declarations at one precedence are fine.
+    assert_eq!(compile_error(&format(&format("").to_string())), "");
+}

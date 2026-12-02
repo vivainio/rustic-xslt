@@ -4443,16 +4443,33 @@ fn declarations(
                         "decimal-format properties must use distinct characters",
                     ));
                 }
-                if let Some(existing) = decimal_formats.get(&id)
-                    && *existing != format
-                {
-                    return Err(static_error(
-                        n,
-                        "XTSE1290",
-                        "conflicting decimal-format declarations",
-                    ));
+                // Declarations conflict only at equal import precedence; a higher one wins. A used
+                // package's formats belong to that package and never conflict with ours.
+                let key = format!("decimal-format:{id}");
+                let conflict_key = format!("decimal-conflict:{id}");
+                let in_package = IN_USED_PACKAGE.with(std::cell::Cell::get) > 0;
+                match (
+                    global_precedence.get(&key).copied(),
+                    decimal_formats.get(&id),
+                ) {
+                    (Some(old), Some(existing)) if old == precedence && *existing != format => {
+                        // An error only if nothing of higher precedence overrides it later.
+                        if !in_package {
+                            global_precedence.insert(conflict_key, precedence);
+                        }
+                    }
+                    (Some(old), Some(_)) if old > precedence || in_package => {}
+                    _ => {
+                        if global_precedence
+                            .get(&conflict_key)
+                            .is_some_and(|conflict| *conflict < precedence)
+                        {
+                            global_precedence.remove(&conflict_key);
+                        }
+                        global_precedence.insert(key, precedence);
+                        decimal_formats.insert(id, format);
+                    }
                 }
-                decimal_formats.insert(id, format);
             }
             "character-map" => {
                 attrs(n, &["name", "use-character-maps"])?;
@@ -6101,6 +6118,16 @@ fn compile_inner(source: &str, resolver: Option<Resolver<'_>>) -> Result<Stylesh
     sheet.functions = std::sync::Arc::new(functions);
     sheet.keys = std::sync::Arc::new(keys);
     sheet.attribute_sets = attribute_sets;
+    if global_precedence
+        .keys()
+        .any(|key| key.starts_with("decimal-conflict:"))
+    {
+        return Err(Diagnostic::new(
+            "XTSE1290",
+            "conflicting decimal-format declarations",
+            "compile",
+        ));
+    }
     sheet.decimal_formats = std::sync::Arc::new(decimal_formats);
     sheet.document_uris = xpath::take_document_uris();
     validate(&sheet)?;
