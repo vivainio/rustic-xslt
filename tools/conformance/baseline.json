@@ -5692,6 +5692,38 @@
     ],
     [
       "declared-modes",
+      "declared-modes-001"
+    ],
+    [
+      "declared-modes",
+      "declared-modes-002"
+    ],
+    [
+      "declared-modes",
+      "declared-modes-003"
+    ],
+    [
+      "declared-modes",
+      "declared-modes-004"
+    ],
+    [
+      "declared-modes",
+      "declared-modes-005"
+    ],
+    [
+      "declared-modes",
+      "declared-modes-006"
+    ],
+    [
+      "declared-modes",
+      "declared-modes-007"
+    ],
+    [
+      "declared-modes",
+      "declared-modes-008"
+    ],
+    [
+      "declared-modes",
       "declared-modes-009"
     ],
     [
@@ -5705,6 +5737,14 @@
     [
       "declared-modes",
       "declared-modes-012"
+    ],
+    [
+      "declared-modes",
+      "declared-modes-013"
+    ],
+    [
+      "declared-modes",
+      "declared-modes-014"
     ],
     [
       "deep-equal",
@@ -6225,6 +6265,14 @@
     [
       "error",
       "error-0045a"
+    ],
+    [
+      "error",
+      "error-0045ba"
+    ],
+    [
+      "error",
+      "error-0045bc"
     ],
     [
       "error",
@@ -7153,6 +7201,10 @@
     [
       "error",
       "error-3000a"
+    ],
+    [
+      "error",
+      "error-3085a"
     ],
     [
       "error",
@@ -12653,6 +12705,14 @@
     [
       "mode",
       "mode-1702a"
+    ],
+    [
+      "mode",
+      "mode-1703"
+    ],
+    [
+      "mode",
+      "mode-1704"
     ],
     [
       "mode",
