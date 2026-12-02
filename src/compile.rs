@@ -4384,13 +4384,23 @@ fn declarations(
                 let priority = n
                     .attribute("priority")
                     .map(|s| {
+                        // The priority is an xs:decimal: no exponent, INF or NaN.
+                        let s = s.trim();
+                        let digits = s.strip_prefix(['+', '-']).unwrap_or(s);
+                        let decimal = digits.chars().any(|c| c.is_ascii_digit())
+                            && digits.chars().all(|c| c.is_ascii_digit() || c == '.')
+                            && digits.matches('.').count() <= 1;
+                        if !decimal {
+                            return Err(static_error(
+                                n,
+                                "XTSE0530",
+                                "template priority must be a decimal number",
+                            ));
+                        }
                         s.parse::<f64>()
-                            .map_err(|_| error(n, "invalid template priority"))
+                            .map_err(|_| static_error(n, "XTSE0530", "invalid template priority"))
                     })
                     .transpose()?;
-                if priority.is_some_and(|p| !p.is_finite()) {
-                    return Err(error(n, "template priority must be finite"));
-                }
                 if p.is_none() && (n.attribute("mode").is_some() || priority.is_some()) {
                     return Err(static_error(
                         n,

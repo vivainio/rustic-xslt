@@ -517,7 +517,25 @@ fn finish_capture(
 ) -> Result<(), Diagnostic> {
     match kind {
         Capture::Attribute(name) => output.attribute(name, value),
-        Capture::Namespace(prefix) => output.namespace(&prefix, &value),
+        Capture::Namespace(prefix) => {
+            const XML: &str = "http://www.w3.org/XML/1998/namespace";
+            if value == "http://www.w3.org/2000/xmlns/" {
+                return Err(Diagnostic::new(
+                    "XTDE0905",
+                    "a namespace node cannot have the xmlns namespace as its value",
+                    "run",
+                ));
+            }
+            // The xml prefix and the XML namespace go together, and nothing else may pair up.
+            if (prefix == "xml") != (value == XML) {
+                return Err(Diagnostic::new(
+                    "XTDE0925",
+                    "the xml prefix and the XML namespace must be bound to each other",
+                    "run",
+                ));
+            }
+            output.namespace(&prefix, &value)
+        }
         Capture::Text => output.text(&value),
         Capture::Comment => {
             let mut value = value.replace("--", "- -");
@@ -2798,7 +2816,9 @@ fn run_tasks_inner<'a>(
                     Instruction::Namespace(name, content) => {
                         let prefix = parts(name, &focus, &env, budget, sheet.backwards)?;
                         let prefix = prefix.trim().to_owned();
-                        if !prefix.is_empty() && !crate::qname::xml_ncname(&prefix) {
+                        if !prefix.is_empty()
+                            && (!crate::qname::xml_ncname(&prefix) || prefix == "xmlns")
+                        {
                             return Err(Diagnostic::new(
                                 "XTDE0920",
                                 format!("invalid namespace prefix: {prefix}"),

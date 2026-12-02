@@ -318,3 +318,38 @@ fn old_versions_run_in_backwards_compatible_mode_and_unknown_elements_are_errors
         "XTSE0010"
     );
 }
+
+#[test]
+fn priority_and_namespace_instruction_values_are_validated() {
+    assert_eq!(
+        compile_error(r#"<xsl:template match="a" priority="2.0e2"/>"#),
+        "XTSE0530"
+    );
+    assert_eq!(
+        compile_error(r#"<xsl:template match="a" priority="INF"/>"#),
+        "XTSE0530"
+    );
+    assert_eq!(
+        compile_error(r#"<xsl:template match="a" priority="-1.5"/>"#),
+        ""
+    );
+    let namespace = |name: &str, value: &str| {
+        Stylesheet::compile(&format!(
+            r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:template match="/"><out><xsl:namespace name="{name}">{value}</xsl:namespace></out></xsl:template></xsl:stylesheet>"#
+        ))
+        .unwrap()
+        .transform("<r/>")
+        .err()
+        .map(|e| e.code)
+        .unwrap_or_default()
+    };
+    assert_eq!(namespace("p", "urn:p"), "");
+    assert_eq!(namespace("p", "http://www.w3.org/2000/xmlns/"), "XTDE0905");
+    assert_eq!(namespace("xmlns", "urn:p"), "XTDE0920");
+    assert_eq!(namespace("xml", "urn:p"), "XTDE0925");
+    assert_eq!(
+        namespace("p", "http://www.w3.org/XML/1998/namespace"),
+        "XTDE0925"
+    );
+    assert_eq!(namespace("xml", "http://www.w3.org/XML/1998/namespace"), "");
+}
