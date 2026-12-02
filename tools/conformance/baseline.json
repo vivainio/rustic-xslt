@@ -612,6 +612,10 @@
     ],
     [
       "accumulator",
+      "accumulator-051"
+    ],
+    [
+      "accumulator",
       "accumulator-052a"
     ],
     [
@@ -620,11 +624,23 @@
     ],
     [
       "accumulator",
+      "accumulator-055"
+    ],
+    [
+      "accumulator",
       "accumulator-056"
     ],
     [
       "accumulator",
       "accumulator-057"
+    ],
+    [
+      "accumulator",
+      "accumulator-077"
+    ],
+    [
+      "accumulator",
+      "accumulator-087"
     ],
     [
       "accumulator",
@@ -1677,6 +1693,14 @@
     [
       "attribute-set",
       "attribute-set-1815"
+    ],
+    [
+      "available-system-properties",
+      "available-system-properties-001"
+    ],
+    [
+      "available-system-properties",
+      "available-system-properties-002"
     ],
     [
       "available-system-properties",
@@ -4573,6 +4597,10 @@
     [
       "copy",
       "copy-1219"
+    ],
+    [
+      "copy",
+      "copy-1220"
     ],
     [
       "copy",
@@ -12480,6 +12508,14 @@
     ],
     [
       "merge",
+      "merge-065b"
+    ],
+    [
+      "merge",
+      "merge-066"
+    ],
+    [
+      "merge",
       "merge-089"
     ],
     [
@@ -12672,6 +12708,30 @@
     ],
     [
       "mode",
+      "mode-1106a"
+    ],
+    [
+      "mode",
+      "mode-1106b"
+    ],
+    [
+      "mode",
+      "mode-1106c"
+    ],
+    [
+      "mode",
+      "mode-1106d"
+    ],
+    [
+      "mode",
+      "mode-1106e"
+    ],
+    [
+      "mode",
+      "mode-1108"
+    ],
+    [
+      "mode",
       "mode-1201"
     ],
     [
@@ -12753,6 +12813,10 @@
     [
       "mode",
       "mode-1435"
+    ],
+    [
+      "mode",
+      "mode-1437a"
     ],
     [
       "mode",
@@ -15977,6 +16041,10 @@
     [
       "package",
       "package-005"
+    ],
+    [
+      "package",
+      "package-006"
     ],
     [
       "package",
