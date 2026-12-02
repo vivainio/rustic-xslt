@@ -90,3 +90,21 @@ fn a_boolean_static_parameter_can_drive_a_shadow_attribute() {
         "2"
     );
 }
+
+#[test]
+fn value_templates_may_contain_braces_in_their_expressions() {
+    let sheet = |inner: &str| {
+        rust_xslt::Stylesheet::compile(&format!(
+            r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output method="text"/><xsl:template match="/"><out xsl:expand-text="yes">{inner}</out></xsl:template></xsl:stylesheet>"#
+        ))
+        .and_then(|s| s.transform("<r/>"))
+    };
+    assert_eq!(
+        sheet("{ let $f := function($a, $b) { $a + $b } return $f(1, 2) }").unwrap(),
+        "3"
+    );
+    assert_eq!(
+        sheet("{ map { 'k': 'v' }?k } and {'}'}").unwrap(),
+        "v and }"
+    );
+}

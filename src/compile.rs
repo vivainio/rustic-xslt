@@ -1334,6 +1334,7 @@ fn avt(n: Node<'_, '_>, value: &str) -> Result<Vec<Expr>, Diagnostic> {
             let mut quote = None;
             let mut uri = false;
             let mut comments = 0usize;
+            let mut nested = 0usize;
             let mut closed = false;
             while let Some(c) = chars.next() {
                 if comments > 0 {
@@ -1369,11 +1370,18 @@ fn avt(n: Node<'_, '_>, value: &str) -> Result<Vec<Expr>, Diagnostic> {
                 } else if c == '\'' || c == '"' {
                     quote = Some(c);
                     expression.push(c);
-                } else if c == '}' {
+                } else if c == '}' && nested == 0 {
                     closed = true;
                     break;
+                } else if c == '}' {
+                    nested -= 1;
+                    expression.push(c);
                 } else if c == '{' && expression.ends_with('Q') {
                     uri = true;
+                    expression.push(c);
+                } else if c == '{' && xslt_version(n) >= 3 {
+                    // Braces of maps, inline functions and the like belong to the expression.
+                    nested += 1;
                     expression.push(c);
                 } else if c == '{' {
                     return Err(static_error(n, "XTSE0350", "unexpected opening AVT brace"));
