@@ -2093,6 +2093,10 @@ fn ordered<'a>(mut nodes: Vec<XNode<'a>>) -> Value<'a> {
     nodes.into_iter().map(Item::Node).collect()
 }
 fn node_base_uri(node: XNode<'_>, budget: &mut Budget) -> Result<Option<String>, Diagnostic> {
+    if node.is_namespace() {
+        // Namespace nodes have no base URI.
+        return Ok(None);
+    }
     let mut path = Vec::new();
     let mut current = Some(node);
     let mut base = None;
@@ -2101,7 +2105,8 @@ fn node_base_uri(node: XNode<'_>, budget: &mut Budget) -> Result<Option<String>,
         if let Some(uri) = node.document_uri() {
             base = Some(uri.to_owned());
         }
-        if node.is_element()
+        // The root of a temporary tree carries the base URI of the instruction that built it.
+        if (node.is_element() || node.is_document() && node.raw.is_element())
             && let Some(uri) = node
                 .raw
                 .attribute(("http://www.w3.org/XML/1998/namespace", "base"))

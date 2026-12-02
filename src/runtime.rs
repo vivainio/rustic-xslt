@@ -1414,6 +1414,7 @@ fn execute<'a>(
                             None,
                         )
                         .and_then(|xml| {
+                            trees.set_next_base(b.base_uri.as_deref().cloned());
                             trees.construct(
                                 xml,
                                 if matches!(b.value, BindingValue::Document(_)) {
@@ -1752,6 +1753,26 @@ pub(crate) fn execute_function<'a>(
     Ok(captured)
 }
 
+/// Build the tree for a variable body. Kept out of line: the task loop recurses deeply and its
+/// frame size matters.
+#[inline(never)]
+fn construct_binding_tree<'a>(
+    trees: &crate::trees::Trees<'a>,
+    binding: &Binding,
+    xml: String,
+    next: &BindNext<'a>,
+) -> Result<Value<'a>, Diagnostic> {
+    trees.set_next_base(binding.base_uri.as_deref().cloned());
+    trees.construct(
+        xml,
+        if matches!(binding.value, BindingValue::Document(_)) {
+            None
+        } else {
+            binding.ty.as_ref()
+        },
+        next.binding_type_error(binding),
+    )
+}
 fn run_tasks<'a>(
     run: &Run<'a, '_>,
     budget: &mut Budget,
@@ -2080,15 +2101,7 @@ fn run_tasks_inner<'a>(
             }
             Task::FinishBinding(binding, frame, next, saved, was_raw) => {
                 let xml = std::mem::replace(&mut output, saved).value;
-                let value = trees.construct(
-                    xml,
-                    if matches!(binding.value, BindingValue::Document(_)) {
-                        None
-                    } else {
-                        binding.ty.as_ref()
-                    },
-                    next.binding_type_error(binding),
-                )?;
+                let value = construct_binding_tree(trees, binding, xml, &next)?;
                 restore_raw(&mut captures, was_raw);
                 complete_binding(binding, value, frame, next, &mut tasks)?;
             }

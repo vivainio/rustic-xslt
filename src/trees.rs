@@ -6,7 +6,10 @@ use crate::{
     seqtype::SequenceType,
     xpath::{Item, Value},
 };
-use std::{cell::Cell, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
 use typed_arena::Arena;
 #[derive(Clone)]
 pub(crate) struct Trees<'a> {
@@ -14,6 +17,20 @@ pub(crate) struct Trees<'a> {
     pub documents: &'a Arena<roxmltree::Document<'a>>,
     max: usize,
     used: Rc<Cell<usize>>,
+    /// Base URI for the next constructed tree, taken by `construct`.
+    base: Rc<RefCell<Option<String>>>,
+}
+/// The `xml:base` attribute text for a temporary tree's wrapper element. Out of line to keep the
+/// frame of the recursive `construct` small.
+#[inline(never)]
+fn base_attribute(base: Option<String>) -> String {
+    base.map_or(String::new(), |base| {
+        let escaped = base
+            .replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('"', "&quot;");
+        format!(" xml:base=\"{escaped}\"")
+    })
 }
 impl<'a> Trees<'a> {
     pub fn load_document(
@@ -69,7 +86,12 @@ impl<'a> Trees<'a> {
             documents,
             max,
             used: Rc::new(Cell::new(0)),
+            base: Rc::new(RefCell::new(None)),
         }
+    }
+    /// Give the next constructed tree this base URI.
+    pub fn set_next_base(&self, base: Option<String>) {
+        *self.base.borrow_mut() = base;
     }
     pub fn construct(
         &self,
@@ -89,9 +111,12 @@ impl<'a> Trees<'a> {
             ));
         }
         self.used.set(self.used.get() + size);
+        let base = base_attribute(self.base.borrow_mut().take());
         let text: &'a str = self
             .sources
-            .alloc(format!("<_rust_xslt_document>{xml}</_rust_xslt_document>"))
+            .alloc(format!(
+                "<_rust_xslt_document{base}>{xml}</_rust_xslt_document>"
+            ))
             .as_str();
         let doc: &'a roxmltree::Document<'a> = self.documents.alloc(crate::parse(text, "run")?);
         let root = XNode::fragment(doc.root_element());

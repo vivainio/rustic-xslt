@@ -233,6 +233,8 @@ pub(crate) struct Binding {
     pub implicit_required: bool,
     pub tunnel: bool,
     pub ty: Option<crate::seqtype::SequenceType>,
+    /// Static base URI of the declaration: the base URI of a temporary tree it builds.
+    pub base_uri: Option<Box<String>>,
 }
 /// `xsl:global-context-item`: the type of the initial context item and whether one is required.
 #[derive(Debug, Clone)]
@@ -674,6 +676,12 @@ fn with_module_base<T>(base: Option<String>, f: impl FnOnce() -> T) -> T {
     let _restore = Restore(old);
     f()
 }
+/// Out of line: `binding` sits on the deeply recursive compile path, so its frame stays small.
+#[inline(never)]
+fn binding_base_uri(n: Node<'_, '_>) -> Option<Box<String>> {
+    stylesheet_base_uri(n).map(Box::new)
+}
+#[inline(never)]
 fn stylesheet_base_uri(n: Node<'_, '_>) -> Option<String> {
     let ancestors: Vec<_> = n.ancestors().collect();
     let mut base = MODULE_BASE_URI.with(|value| value.borrow().clone());
@@ -1189,6 +1197,7 @@ fn binding(n: Node<'_, '_>, parameter: bool, depth: usize) -> Result<Binding, Di
         implicit_required,
         tunnel,
         ty,
+        base_uri: binding_base_uri(n),
     })
 }
 // Typed mixed top-level atomic/node sequences need a raw XDM collector. Do not
@@ -1740,6 +1749,7 @@ fn hoist_body_bindings(params: &mut [Binding], out: &mut Vec<Instruction>) {
             BindingValue::Select(Expr::Variable(name.clone())),
         );
         out.push(Instruction::Bind(Binding {
+            base_uri: None,
             name,
             value,
             parameter: false,
