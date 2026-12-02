@@ -608,6 +608,10 @@
     ],
     [
       "accumulator",
+      "accumulator-043"
+    ],
+    [
+      "accumulator",
       "accumulator-050"
     ],
     [
@@ -637,6 +641,30 @@
     [
       "accumulator",
       "accumulator-077"
+    ],
+    [
+      "accumulator",
+      "accumulator-081"
+    ],
+    [
+      "accumulator",
+      "accumulator-082"
+    ],
+    [
+      "accumulator",
+      "accumulator-083"
+    ],
+    [
+      "accumulator",
+      "accumulator-084"
+    ],
+    [
+      "accumulator",
+      "accumulator-085"
+    ],
+    [
+      "accumulator",
+      "accumulator-086"
     ],
     [
       "accumulator",
@@ -10716,6 +10744,10 @@
     ],
     [
       "key",
+      "key-082"
+    ],
+    [
+      "key",
       "key-083"
     ],
     [
@@ -10757,6 +10789,10 @@
     [
       "key",
       "key-096"
+    ],
+    [
+      "key",
+      "key-097"
     ],
     [
       "key",
@@ -22184,6 +22220,30 @@
     ],
     [
       "result-document",
+      "result-document-1132"
+    ],
+    [
+      "result-document",
+      "result-document-1133"
+    ],
+    [
+      "result-document",
+      "result-document-1134"
+    ],
+    [
+      "result-document",
+      "result-document-1135"
+    ],
+    [
+      "result-document",
+      "result-document-1136"
+    ],
+    [
+      "result-document",
+      "result-document-1138"
+    ],
+    [
+      "result-document",
       "result-document-1201"
     ],
     [
@@ -23488,6 +23548,14 @@
     ],
     [
       "sort",
+      "sort-003"
+    ],
+    [
+      "sort",
+      "sort-004"
+    ],
+    [
+      "sort",
       "sort-005"
     ],
     [
@@ -23668,6 +23736,10 @@
     ],
     [
       "sort",
+      "sort-057"
+    ],
+    [
+      "sort",
       "sort-058"
     ],
     [
@@ -23705,6 +23777,10 @@
     [
       "sort",
       "sort-068"
+    ],
+    [
+      "sort",
+      "sort-069"
     ],
     [
       "sort",
@@ -26821,6 +26897,10 @@
     [
       "xslt-compat",
       "xslt-compat-009"
+    ],
+    [
+      "xslt-compat",
+      "xslt-compat-010"
     ]
   ]
 }
