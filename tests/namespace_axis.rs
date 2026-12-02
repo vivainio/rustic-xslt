@@ -98,3 +98,25 @@ fn copying_namespace_nodes_into_an_element_declares_them() {
         r#"<out xmlns:p="urn:p"></out>"#
     );
 }
+
+#[test]
+fn a_namespace_node_clashing_with_the_element_prefix_renames_the_element_prefix() {
+    let run = |element: &str| {
+        Stylesheet::compile(&format!(
+            r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output method="xml" omit-xml-declaration="yes"/><xsl:template match="/">{element}</xsl:template></xsl:stylesheet>"#
+        ))
+        .unwrap()
+        .transform("<r/>")
+    };
+    // Excluding the literal declaration leaves only the implied binding, so fixup renames it.
+    let fixed = run(r#"<p:item xmlns:p="urn:p" xsl:exclude-result-prefixes="p"><xsl:namespace name="p">urn:q</xsl:namespace></p:item>"#).unwrap();
+    assert!(
+        fixed.contains(r#"xmlns:p="urn:q""#) && fixed.contains(r#"="urn:p""#),
+        "{fixed}"
+    );
+    assert!(!fixed.starts_with("<p:item"), "{fixed}");
+    // Two namespace nodes for one prefix remain an error.
+    let clash =
+        run(r#"<p:item xmlns:p="urn:p"><xsl:namespace name="p">urn:q</xsl:namespace></p:item>"#);
+    assert_eq!(clash.unwrap_err().code, "XTDE0430");
+}

@@ -285,6 +285,8 @@ struct Open {
     pending: bool,
     suppressed: bool,
     inherited: BTreeMap<String, String>,
+    /// The element's own prefix binding was implied by its name, not declared by a namespace node.
+    implicit_name_binding: bool,
 }
 struct Simple {
     separator: String,
@@ -504,24 +506,40 @@ impl Output {
                 "run",
             ));
         };
-        if open
-            .element
-            .namespaces
-            .get(prefix)
-            .is_some_and(|existing| existing != uri)
-            && open
+        if let Some(existing) = open.element.namespaces.get(prefix).cloned()
+            && existing != uri
+        {
+            let name_prefix = open
                 .element
                 .name
                 .qname
                 .split_once(':')
                 .map_or("", |(p, _)| p)
-                == prefix
-        {
-            return Err(Diagnostic::new(
-                "XTDE0430",
-                "conflicting namespace declarations for one prefix",
-                "run",
-            ));
+                .to_owned();
+            // Only the element's own binding may be displaced: its prefix is renamed
+            // (namespace fixup). Two namespace nodes for one prefix stay an error.
+            if !open.implicit_name_binding
+                || name_prefix != prefix
+                || open.element.name.uri.as_deref() != Some(existing.as_str())
+            {
+                return Err(Diagnostic::new(
+                    "XTDE0430",
+                    "conflicting namespace declarations for one prefix",
+                    "run",
+                ));
+            }
+            let mut counter = 0usize;
+            let fresh = loop {
+                let candidate = format!("ns{counter}");
+                if !open.element.namespaces.contains_key(&candidate) && candidate != prefix {
+                    break candidate;
+                }
+                counter += 1;
+            };
+            open.element
+                .namespaces
+                .insert(fresh.clone(), existing.clone());
+            open.element.name.qname = format!("{fresh}:{}", open.element.name.local);
         }
         open.element
             .namespaces
@@ -800,6 +818,9 @@ impl Output {
         } else {
             BTreeMap::new()
         };
+        let implicit_name_binding = !element
+            .namespaces
+            .contains_key(element.name.qname.split_once(':').map_or("", |(p, _)| p));
         namespaces.extend(element.namespaces);
         let prefix = element.name.qname.split_once(':').map_or("", |(p, _)| p);
         namespaces.insert(prefix.into(), element.name.uri.clone().unwrap_or_default());
@@ -810,6 +831,7 @@ impl Output {
             pending: true,
             suppressed: false,
             inherited,
+            implicit_name_binding,
         });
         for (name, value) in attributes {
             self.attribute(name, value)?;
