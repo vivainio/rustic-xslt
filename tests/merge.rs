@@ -79,3 +79,36 @@ fn current_merge_group_with_an_unknown_source_name_is_an_error() {
     assert_eq!(run("one").unwrap(), "10");
     assert_eq!(run("three").unwrap_err().code, "XTDE3490");
 }
+
+fn merge_code(sources: &str, tail: &str) -> String {
+    let body =
+        format!(r#"<xsl:merge>{sources}{tail}<xsl:merge-action>x</xsl:merge-action></xsl:merge>"#);
+    // Static errors surface at compile time, dynamic ones at run time.
+    match Stylesheet::compile(&format!(
+        r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:template match="/">{body}</xsl:template></xsl:stylesheet>"#
+    )) {
+        Err(error) => error.code,
+        Ok(sheet) => sheet.transform("<r/>").unwrap_err().code,
+    }
+}
+
+#[test]
+fn merge_sources_must_agree_on_key_settings_and_count() {
+    let a = r#"<xsl:merge-source select="()"><xsl:merge-key select="1" order="ascending"/></xsl:merge-source>"#;
+    let descending = r#"<xsl:merge-source select="()"><xsl:merge-key select="1" order="descending"/></xsl:merge-source>"#;
+    assert_eq!(merge_code(&format!("{a}{descending}"), ""), "XTDE2210");
+    let two = r#"<xsl:merge-source select="()"><xsl:merge-key select="1"/><xsl:merge-key select="2"/></xsl:merge-source>"#;
+    assert_eq!(merge_code(&format!("{a}{two}"), ""), "XTSE2200");
+}
+#[test]
+fn merge_key_and_source_attribute_errors() {
+    let key = r#"<xsl:merge-source select="()"><xsl:merge-key select="1">2</xsl:merge-key></xsl:merge-source>"#;
+    assert_eq!(merge_code(key, ""), "XTSE3200");
+    let bad = r#"<xsl:merge-source select="()" sort-before-merge="maybe"><xsl:merge-key select="1"/></xsl:merge-source>"#;
+    assert_eq!(merge_code(bad, ""), "XTSE0020");
+    let good = r#"<xsl:merge-source select="()"><xsl:merge-key select="1"/></xsl:merge-source>"#;
+    assert_eq!(
+        merge_code(good, "<xsl:fallback>1</xsl:fallback>"),
+        "XTSE0010"
+    );
+}

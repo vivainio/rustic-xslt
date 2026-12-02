@@ -1722,7 +1722,7 @@ fn compile_merge(n: Node<'_, '_>, depth: usize) -> Result<Instruction, Diagnosti
         match c.tag_name().name() {
             "merge-source" if action.is_none() => sources.push(c),
             "merge-action" if action.is_none() && !sources.is_empty() => action = Some(c),
-            "fallback" => {}
+            "fallback" if action.is_some() => {}
             _ => {
                 return Err(static_error(
                     c,
@@ -1740,6 +1740,8 @@ fn compile_merge(n: Node<'_, '_>, depth: usize) -> Result<Instruction, Diagnosti
     let mut tagged = vec![];
     let mut key_count = None;
     let mut sort_keys: Vec<Sort> = vec![];
+    let mut key_settings: Vec<Vec<String>> = vec![];
+    let mut settings_conflict = false;
     for (index, source) in sources.iter().enumerate() {
         attrs(
             *source,
@@ -1755,6 +1757,7 @@ fn compile_merge(n: Node<'_, '_>, depth: usize) -> Result<Instruction, Diagnosti
                 "type",
             ],
         )?;
+        boolean_attribute(*source, "sort-before-merge", false)?;
         if let Some(name) = source.attribute("name")
             && !crate::qname::xml_ncname(name.trim())
         {
@@ -1817,9 +1820,32 @@ fn compile_merge(n: Node<'_, '_>, depth: usize) -> Result<Instruction, Diagnosti
             let key = if c.attribute("select").is_none() && has_content {
                 context_function_call(body(c, 1, false)?)
             } else {
-                empty(c)?;
+                if has_content {
+                    return Err(static_error(
+                        c,
+                        "XTSE3200",
+                        "xsl:merge-key with a select attribute must be empty",
+                    ));
+                }
                 expr(c, required(c, "select")?)?
             };
+            let settings: Vec<String> = ["order", "data-type", "lang", "collation", "case-order"]
+                .iter()
+                .map(|name| c.attribute(*name).unwrap_or("").trim().to_owned())
+                .collect();
+            if index == 0 {
+                key_settings.push(settings);
+            } else if let Some(first) = key_settings.get(keys.len()) {
+                // Literal settings must agree across sources (XTDE2210); values that are
+                // attribute value templates are not compared.
+                if first
+                    .iter()
+                    .zip(&settings)
+                    .any(|(a, b)| a != b && !a.contains('{') && !b.contains('{'))
+                {
+                    settings_conflict = true;
+                }
+            }
             keys.push(match c.attribute("data-type").map(str::trim) {
                 Some("number") => Expr::Call("number".into(), vec![key]),
                 _ => key,
@@ -1857,11 +1883,18 @@ fn compile_merge(n: Node<'_, '_>, depth: usize) -> Result<Instruction, Diagnosti
                 )?;
             }
         }
-        if keys.is_empty() || key_count.is_some_and(|count| count != keys.len()) {
+        if keys.is_empty() {
             return Err(static_error(
                 *source,
                 "XTSE0010",
-                "every xsl:merge-source needs the same, non-zero number of xsl:merge-key elements",
+                "every xsl:merge-source needs at least one xsl:merge-key element",
+            ));
+        }
+        if key_count.is_some_and(|count| count != keys.len()) {
+            return Err(static_error(
+                *source,
+                "XTSE2200",
+                "every xsl:merge-source needs the same number of xsl:merge-key elements",
             ));
         }
         key_count = Some(keys.len());
@@ -1885,7 +1918,20 @@ fn compile_merge(n: Node<'_, '_>, depth: usize) -> Result<Instruction, Diagnosti
         ]);
         tagged.push(Expr::Binary("!".into(), Box::new(select), Box::new(entry)));
     }
-    let merged = Expr::Sorted(Box::new(Expr::Sequence(tagged)), sort_keys);
+    let merged = if settings_conflict {
+        Expr::Call(
+            "error".into(),
+            vec![Expr::Call(
+                "QName".into(),
+                vec![
+                    Expr::String("http://www.w3.org/2005/xqt-errors".into()),
+                    Expr::String("XTDE2210".into()),
+                ],
+            )],
+        )
+    } else {
+        Expr::Sorted(Box::new(Expr::Sequence(tagged)), sort_keys)
+    };
     Ok(Instruction::ForEachGroup(
         merged,
         Grouping::Adjacent(
@@ -3383,6 +3429,16 @@ fn body(
                             n,
                             "XTSE0010",
                             format!("unknown XSLT instruction: {other}"),
+                        ));
+                    }
+                    "merge-source" | "merge-key" | "merge-action" => {
+                        return Err(static_error(
+                            n,
+                            "XTSE0010",
+                            format!(
+                                "xsl:{} is only allowed inside xsl:merge",
+                                n.tag_name().name()
+                            ),
                         ));
                     }
                     other => {
