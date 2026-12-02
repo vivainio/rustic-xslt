@@ -237,3 +237,32 @@ fn break_and_next_iteration_must_be_last_and_templates_need_match_for_mode() {
     );
     assert_eq!(compile_error(r#"<xsl:template mode="m"/>"#), "XTSE0500");
 }
+
+#[test]
+fn attribute_values_are_validated_statically() {
+    let merge = |attrs: &str| {
+        compile_error(&format!(
+            r#"<xsl:template match="/"><xsl:merge><xsl:merge-source select="1" {attrs}><xsl:merge-key select="."/></xsl:merge-source><xsl:merge-action/></xsl:merge></xsl:template>"#
+        ))
+    };
+    assert_eq!(merge(r#"name="a.b""#), "");
+    assert_eq!(merge(r#"name="....""#), "XTSE0020");
+    assert_eq!(merge(r#"streamable="no""#), "");
+    assert_eq!(merge(r#"streamable="No""#), "XTSE0020");
+    assert_eq!(
+        compile_error(r#"<xsl:variable name="v" static="" select="1"/>"#),
+        "XTSE0020"
+    );
+    assert_eq!(
+        compile_error(r#"<xsl:variable name="v" static="yes" select="1"/>"#),
+        ""
+    );
+    let sort = |lang: &str| {
+        compile_error(&format!(
+            r#"<xsl:template match="/"><xsl:for-each select="1"><xsl:sort lang="{lang}"/></xsl:for-each></xsl:template>"#
+        ))
+    };
+    assert_eq!(sort("de"), "");
+    assert_eq!(sort("{'de'}"), "");
+    assert_eq!(sort("'de'"), "XTSE0020");
+}

@@ -1092,6 +1092,7 @@ fn text_instruction(n: Node<'_, '_>, text: &str) -> Result<Instruction, Diagnost
 /// stack frame stays small.
 #[inline(never)]
 fn register_static(n: Node<'_, '_>, b: &mut Binding) -> Result<(), Diagnostic> {
+    boolean_attribute(n, "static", false)?;
     if !n
         .attribute("static")
         .is_some_and(|s| matches!(s.trim(), "yes" | "true" | "1"))
@@ -1633,6 +1634,16 @@ fn compile_merge(n: Node<'_, '_>, depth: usize) -> Result<Instruction, Diagnosti
                 "type",
             ],
         )?;
+        if let Some(name) = source.attribute("name")
+            && !crate::qname::xml_ncname(name.trim())
+        {
+            return Err(static_error(
+                *source,
+                "XTSE0020",
+                "xsl:merge-source name must be an NCName",
+            ));
+        }
+        boolean_attribute(*source, "streamable", false)?;
         if source.attribute("for-each-item").is_some()
             && source.attribute("for-each-source").is_some()
         {
@@ -1822,6 +1833,14 @@ fn sort_key(
     allowed: &[&str],
 ) -> Result<Sort, Diagnostic> {
     attrs(c, allowed)?;
+    if let Some(value) = c.attribute("lang")
+        && !value.contains(['{', '}'])
+        && crate::string_type::StringType::Language
+            .cast(value)
+            .is_err()
+    {
+        return Err(static_error(c, "XTSE0020", "invalid sort language"));
+    }
     // A sort key may be given as a sequence constructor instead of a select attribute.
     let content_key = if select.is_some() {
         // The caller compiled the key itself (xsl:merge-key), content included.
