@@ -203,7 +203,8 @@ fn binding_and_template_duplicates_have_static_codes() {
 
 #[test]
 fn typed_parameters_without_defaults_are_implicitly_required() {
-    for (version, code) in [("2.0", "XTDE0610"), ("3.0", "XTDE0700")] {
+    // A 3.0 processor reports XTDE0700 whatever version the stylesheet declares.
+    for (version, code) in [("2.0", "XTDE0700"), ("3.0", "XTDE0700")] {
         for body in [
             r#"<xsl:param name="v" as="xs:integer"/><xsl:template name="entry"/>"#,
             r#"<xsl:template name="entry"><xsl:param name="v" as="xs:integer"/></xsl:template>"#,

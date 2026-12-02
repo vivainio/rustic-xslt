@@ -1361,11 +1361,7 @@ fn execute<'a>(
             }
             if b.implicit_required {
                 return Err(Diagnostic::new(
-                    if sheet.version < 3 {
-                        "XTDE0610"
-                    } else {
-                        "XTDE0700"
-                    },
+                    "XTDE0700",
                     format!(
                         "implicitly required global parameter not supplied: {}",
                         b.name
@@ -1892,11 +1888,7 @@ fn run_tasks_inner<'a>(
                     } else {
                         if p.required || p.implicit_required {
                             return Err(Diagnostic::new(
-                                if p.implicit_required && !p.required && sheet.version < 3 {
-                                    "XTDE0610"
-                                } else {
-                                    "XTDE0700"
-                                },
+                                "XTDE0700",
                                 format!("required template parameter not supplied: {}", p.name),
                                 "run",
                             ));
