@@ -2880,6 +2880,14 @@
     ],
     [
       "backwards",
+      "backwards-010"
+    ],
+    [
+      "backwards",
+      "backwards-011"
+    ],
+    [
+      "backwards",
       "backwards-013"
     ],
     [
@@ -28905,6 +28913,10 @@
     [
       "xslt-compat",
       "xslt-compat-004"
+    ],
+    [
+      "xslt-compat",
+      "xslt-compat-005"
     ],
     [
       "xslt-compat",
