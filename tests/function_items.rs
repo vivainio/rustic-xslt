@@ -264,3 +264,22 @@ fn typed_function_types_check_the_arity_and_parse_their_result_type() {
         ),
     ]);
 }
+
+#[test]
+fn a_map_in_the_principal_result_is_a_serialization_error_but_not_inside_an_element() {
+    let sheet = |body: &str| {
+        format!(
+            r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:template match="/">{body}</xsl:template></xsl:stylesheet>"#
+        )
+    };
+    let top = rust_xslt::Stylesheet::compile(&sheet(r#"<xsl:sequence select="map{}"/>"#))
+        .unwrap()
+        .transform("<d/>")
+        .unwrap_err();
+    assert_eq!(top.code, "SENR0001");
+    let nested = rust_xslt::Stylesheet::compile(&sheet(r#"<e><xsl:sequence select="map{}"/></e>"#))
+        .unwrap()
+        .transform("<d/>")
+        .unwrap_err();
+    assert_eq!(nested.code, "XTDE0450");
+}

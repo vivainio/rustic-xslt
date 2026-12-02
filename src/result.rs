@@ -493,6 +493,10 @@ impl Output {
     pub fn set_unescaped(&mut self, on: bool) -> bool {
         std::mem::replace(&mut self.unescaped, on)
     }
+    /// No element is open: items added now are top-level result items.
+    pub fn at_top_level(&self) -> bool {
+        self.stack.is_empty()
+    }
     pub fn document_content(&self) -> bool {
         self.document && self.stack.is_empty()
     }

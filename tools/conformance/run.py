@@ -708,8 +708,10 @@ def infer_initial_template(request):
     except ET.ParseError:
         return
     # A used package may supply xsl:initial-template, so a package that uses others is tried too.
+    xsl_prefixes = set(re.findall(r'xmlns:([\w.-]+)="http://www.w3.org/1999/XSL/Transform"', request.get("stylesheet", "")))
     if stylesheet.findall(f".//{XSL}use-package") or any(
-        template.get("name") == "xsl:initial-template"
+        template.get("name", "").partition(":")[::2][1] == "initial-template"
+        and template.get("name", "").partition(":")[0] in xsl_prefixes
         for template in stylesheet.findall(f".//{XSL}template")
     ):
         request["initialTemplate"] = "Q{http://www.w3.org/1999/XSL/Transform}initial-template"

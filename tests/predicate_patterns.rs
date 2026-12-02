@@ -98,7 +98,8 @@ fn built_in_policies_handle_atomic_and_function_items() {
             )
             .unwrap_err()
             .code,
-            "XTDE0450"
+            // At the top of the principal result the item reaches the serializer.
+            "SENR0001"
         );
     }
     assert_eq!(

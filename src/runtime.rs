@@ -3999,8 +3999,15 @@ fn run_tasks_inner<'a>(
                             );
                         }
                         Item::Map(_) | Item::Function(_) => {
+                            // At the top of the principal result the item reaches the
+                            // serializer, which cannot write it.
+                            let code = if output.at_top_level() && !output.is_temporary() {
+                                "SENR0001"
+                            } else {
+                                "XTDE0450"
+                            };
                             return Err(Diagnostic::new(
-                                "XTDE0450",
+                                code,
                                 "a function item cannot be added to a constructed tree",
                                 "run",
                             ));
