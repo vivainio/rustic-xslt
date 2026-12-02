@@ -816,6 +816,10 @@
     ],
     [
       "analyze-string",
+      "analyze-string-094"
+    ],
+    [
+      "analyze-string",
       "analyze-string-095"
     ],
     [
@@ -10313,6 +10317,14 @@
     [
       "iterate",
       "iterate-004"
+    ],
+    [
+      "iterate",
+      "iterate-006"
+    ],
+    [
+      "iterate",
+      "iterate-007"
     ],
     [
       "iterate",
@@ -24077,6 +24089,22 @@
     [
       "static",
       "static-005a"
+    ],
+    [
+      "static",
+      "static-006"
+    ],
+    [
+      "static",
+      "static-006a"
+    ],
+    [
+      "static",
+      "static-007"
+    ],
+    [
+      "static",
+      "static-007a"
     ],
     [
       "static",
