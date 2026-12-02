@@ -347,6 +347,14 @@ fn version_class(version: &str) -> u8 {
         _ => 3,
     }
 }
+/// Whether anything but whitespace, comments and `xsl:fallback` follows `n` among its siblings.
+fn has_following_content(n: Node<'_, '_>) -> bool {
+    n.next_siblings().skip(1).any(|c| {
+        c.is_element()
+            && !(c.tag_name().namespace() == Some(XSL) && c.tag_name().name() == "fallback")
+            || c.is_text() && !xml_space(c.text().unwrap_or_default())
+    })
+}
 /// The version in effect at `n`, from its nearest `version` attribute (0.0 when none is found).
 fn effective_version(n: Node<'_, '_>) -> f64 {
     for ancestor in n.ancestors().filter(Node::is_element) {
@@ -2769,6 +2777,13 @@ fn body(
                             "xsl:next-iteration and xsl:break must be inside xsl:iterate",
                         ));
                     }
+                    "next-iteration" | "break" if has_following_content(n) => {
+                        return Err(static_error(
+                            n,
+                            "XTSE3120",
+                            "xsl:break and xsl:next-iteration must be the last instruction",
+                        ));
+                    }
                     "next-iteration" => {
                         attrs(n, &[])?;
                         let mut params = with_params(n, depth, false)?;
@@ -4156,7 +4171,11 @@ fn declarations(
                     check_component_namespace(n, id, true)?;
                 }
                 if p.is_none() && id.is_none() {
-                    return Err(error(n, "template requires match or name"));
+                    return Err(static_error(
+                        n,
+                        "XTSE0500",
+                        "template requires match or name",
+                    ));
                 }
                 if let Some(id) = &id {
                     for existing in sheet.templates.iter_mut() {
@@ -4236,7 +4255,11 @@ fn declarations(
                     return Err(error(n, "template priority must be finite"));
                 }
                 if p.is_none() && (n.attribute("mode").is_some() || priority.is_some()) {
-                    return Err(error(n, "mode/priority require a match pattern"));
+                    return Err(static_error(
+                        n,
+                        "XTSE0500",
+                        "mode and priority require a match pattern",
+                    ));
                 }
                 let result_type = n
                     .attribute("as")

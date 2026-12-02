@@ -216,3 +216,24 @@ fn forwards_compatible_mode_ignores_later_features() {
     // At version 3.0 the same stylesheet is not forwards-compatible.
     assert!(run("3.0", r#"<xsl:value-of select="1"/>"#).is_err());
 }
+
+#[test]
+fn break_and_next_iteration_must_be_last_and_templates_need_match_for_mode() {
+    let iterate = |inner: &str| {
+        compile_error(&format!(
+            r#"<xsl:template match="/"><xsl:iterate select="1">{inner}</xsl:iterate></xsl:template>"#
+        ))
+    };
+    assert_eq!(iterate(r#"<xsl:break/><a/>"#), "XTSE3120");
+    assert_eq!(iterate(r#"<xsl:next-iteration/><a/>"#), "XTSE3120");
+    assert_eq!(iterate(r#"<a/><xsl:break/>"#), "");
+    assert_eq!(
+        compile_error(r#"<xsl:template name="t" mode="m"/>"#),
+        "XTSE0500"
+    );
+    assert_eq!(
+        compile_error(r#"<xsl:template name="t" priority="2"/>"#),
+        "XTSE0500"
+    );
+    assert_eq!(compile_error(r#"<xsl:template mode="m"/>"#), "XTSE0500");
+}
