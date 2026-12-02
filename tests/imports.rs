@@ -281,3 +281,100 @@ fn abstract_components_fail_only_when_used() {
         );
     }
 }
+
+fn expose_error(declarations: &str, expose: &str) -> Result<(), String> {
+    match Stylesheet::compile_with_resolver(
+        &format!(
+            r#"<xsl:package name="urn:main" version="3.0" declared-modes="no" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:p="urn:p">{declarations}{expose}</xsl:package>"#
+        ),
+        &package_module,
+    ) {
+        Ok(_) => Ok(()),
+        Err(error) => Err(error.code),
+    }
+}
+
+#[test]
+fn expose_names_must_match_declared_components_of_that_kind() {
+    let decls = r#"<xsl:variable name="v" select="0"/><xsl:template name="t">0</xsl:template>
+        <xsl:function name="p:f"><xsl:param name="x"/><xsl:sequence select="0"/></xsl:function>"#;
+    assert!(
+        expose_error(
+            decls,
+            r#"<xsl:expose component="variable" names="v" visibility="public"/>"#
+        )
+        .is_ok()
+    );
+    assert!(
+        expose_error(
+            decls,
+            r#"<xsl:expose component="function" names="p:f#1" visibility="public"/>"#
+        )
+        .is_ok()
+    );
+    for expose in [
+        // Not declared, wrong kind, wrong arity, an arity on a template.
+        r#"<xsl:expose component="variable" names="nope" visibility="public"/>"#,
+        r#"<xsl:expose component="template" names="v" visibility="public"/>"#,
+        r#"<xsl:expose component="function" names="p:f#2" visibility="public"/>"#,
+        r#"<xsl:expose component="template" names="t#0" visibility="public"/>"#,
+    ] {
+        assert_eq!(
+            expose_error(decls, expose),
+            Err("XTSE3020".into()),
+            "{expose}"
+        );
+    }
+}
+#[test]
+fn expose_can_only_reduce_a_declared_visibility() {
+    let declared = r#"<xsl:template name="t" visibility="private">0</xsl:template>
+        <xsl:template name="u" visibility="final">0</xsl:template>"#;
+    for (names, visibility, code) in [
+        ("t", "public", "XTSE3010"),
+        ("t", "final", "XTSE3010"),
+        ("u", "public", "XTSE3010"),
+    ] {
+        let expose = format!(
+            r#"<xsl:expose component="template" names="{names}" visibility="{visibility}"/>"#
+        );
+        assert_eq!(
+            expose_error(declared, &expose),
+            Err(code.into()),
+            "{names} {visibility}"
+        );
+    }
+    // A wildcard leaves components it cannot raise alone, and an undeclared visibility may be set.
+    assert!(
+        expose_error(
+            declared,
+            r#"<xsl:expose component="template" names="*" visibility="public"/>"#
+        )
+        .is_ok()
+    );
+    assert!(
+        expose_error(
+            r#"<xsl:template name="v">0</xsl:template>"#,
+            r#"<xsl:expose component="template" names="v" visibility="public"/>"#
+        )
+        .is_ok()
+    );
+}
+#[test]
+fn only_a_component_declared_abstract_can_be_exposed_abstract() {
+    // No declared visibility: XTSE3025. A declared one: XTSE3010.
+    assert_eq!(
+        expose_error(
+            r#"<xsl:template name="t">0</xsl:template>"#,
+            r#"<xsl:expose component="template" names="t" visibility="abstract"/>"#
+        ),
+        Err("XTSE3025".into())
+    );
+    assert_eq!(
+        expose_error(
+            r#"<xsl:template name="t" visibility="public">0</xsl:template>"#,
+            r#"<xsl:expose component="template" names="t" visibility="abstract"/>"#
+        ),
+        Err("XTSE3010".into())
+    );
+}

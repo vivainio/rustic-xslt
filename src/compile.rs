@@ -3498,6 +3498,9 @@ fn declarations(
     // of included modules belong to the including module, so they are handled here too.
     if inherited.is_none() {
         imports_of(root, state, resolver, depth)?;
+        // This module's own components start here; used packages have been validated already.
+        DECLARED.with(|d| d.borrow_mut().clear());
+        EXPOSES.with(|e| e.borrow_mut().clear());
     }
     let Declarations {
         sheet,
@@ -3550,6 +3553,7 @@ fn declarations(
         if n.tag_name().name() != "include" {
             other_seen = true;
         }
+        record_declared(n);
         match n.tag_name().name() {
             "use-package" => {
                 // The package itself was loaded with the imports; its overrides are declarations
@@ -3604,6 +3608,7 @@ fn declarations(
             "expose" => {
                 attrs(n, &["component", "names", "visibility"])?;
                 empty(n)?;
+                record_expose(n)?;
             }
             "accept" | "override" => {
                 return Err(static_error(
@@ -4521,6 +4526,9 @@ fn declarations(
             other => return Err(error(n, format!("unsupported declaration: {other}"))),
         }
     }
+    if inherited.is_none() && root.tag_name().name() == "package" {
+        validate_exposes(root)?;
+    }
     Ok(())
 }
 // Conservatively detect references, including inside closures and predicates.
@@ -4861,6 +4869,246 @@ fn valid_package_version(version: &str, range: bool) -> bool {
         .enumerate()
         .all(|(i, part)| numeric(part) || (range && *part == "*" && i == parts.len() - 1))
         && suffix.is_none_or(crate::qname::xml_ncname)
+}
+/// A component declared in the package being compiled.
+#[derive(Clone)]
+struct DeclaredComponent {
+    kind: &'static str,
+    /// `Q{uri}local`, or just `local` for no namespace.
+    name: String,
+    arity: Option<usize>,
+    visibility: Option<String>,
+}
+/// A parsed `names` entry of `xsl:expose`: `None` matches anything.
+struct NamePattern {
+    uri: Option<String>,
+    local: Option<String>,
+    arity: Option<usize>,
+}
+struct ExposeRule {
+    component: String,
+    patterns: Vec<NamePattern>,
+    visibility: String,
+}
+thread_local! {
+    static DECLARED: std::cell::RefCell<Vec<DeclaredComponent>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+    static EXPOSES: std::cell::RefCell<Vec<ExposeRule>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+fn split_name(name: &str) -> (Option<String>, String) {
+    match name
+        .strip_prefix("Q{")
+        .and_then(|rest| rest.split_once('}'))
+    {
+        Some((uri, local)) => (Some(uri.to_owned()), local.to_owned()),
+        None => (None, name.to_owned()),
+    }
+}
+/// Note the component a top-level declaration defines.
+fn record_declared(n: Node<'_, '_>) {
+    let kind = match n.tag_name().name() {
+        "template" => "template",
+        "function" => "function",
+        "variable" => "variable",
+        "param" => "param",
+        "attribute-set" => "attribute-set",
+        "mode" => "mode",
+        _ => return,
+    };
+    let name = match n.attribute("name") {
+        Some(name) => match component_name(n, name) {
+            Ok(name) => name,
+            Err(_) => return,
+        },
+        // The unnamed mode is declared by an xsl:mode with no name.
+        None if kind == "mode" => String::new(),
+        None => return,
+    };
+    let arity = (kind == "function").then(|| {
+        n.children()
+            .filter(|c| {
+                c.is_element()
+                    && c.tag_name().namespace() == Some(XSL)
+                    && c.tag_name().name() == "param"
+            })
+            .count()
+    });
+    let visibility = n.attribute("visibility").map(|v| v.trim().to_owned());
+    DECLARED.with(|declared| {
+        declared.borrow_mut().push(DeclaredComponent {
+            kind,
+            name,
+            arity,
+            visibility,
+        });
+    });
+}
+fn parse_name_pattern(n: Node<'_, '_>, text: &str, kind: &str) -> Result<NamePattern, Diagnostic> {
+    let (text, arity) = match text.rsplit_once('#') {
+        Some((name, arity)) => {
+            // Only functions are identified by arity.
+            let arity: usize = arity
+                .parse()
+                .map_err(|_| static_error(n, "XTSE0020", "invalid arity in xsl:expose names"))?;
+            if kind != "function" && kind != "*" {
+                return Err(static_error(
+                    n,
+                    "XTSE3020",
+                    "only functions have an arity in xsl:expose names",
+                ));
+            }
+            (name, Some(arity))
+        }
+        None => (text, None),
+    };
+    if text == "*" {
+        return Ok(NamePattern {
+            uri: None,
+            local: None,
+            arity,
+        });
+    }
+    if let Some(local) = text.strip_prefix("*:") {
+        return Ok(NamePattern {
+            uri: None,
+            local: Some(local.to_owned()),
+            arity,
+        });
+    }
+    if let Some(uri) = text.strip_prefix("Q{").and_then(|r| r.strip_suffix("}*")) {
+        return Ok(NamePattern {
+            uri: Some(uri.to_owned()),
+            local: None,
+            arity,
+        });
+    }
+    if let Some(prefix) = text.strip_suffix(":*") {
+        let uri = n
+            .lookup_namespace_uri(Some(prefix))
+            .ok_or_else(|| static_error(n, "XTSE0280", "undeclared prefix in xsl:expose names"))?;
+        return Ok(NamePattern {
+            uri: Some(uri.to_owned()),
+            local: None,
+            arity,
+        });
+    }
+    let (uri, local) = split_name(&component_name(n, text)?);
+    Ok(NamePattern {
+        uri: Some(uri.unwrap_or_default()),
+        local: Some(local),
+        arity,
+    })
+}
+fn record_expose(n: Node<'_, '_>) -> Result<(), Diagnostic> {
+    let component = n.attribute("component").map(str::trim).unwrap_or("*");
+    if !matches!(
+        component,
+        "template" | "function" | "variable" | "attribute-set" | "mode" | "*"
+    ) {
+        return Err(static_error(n, "XTSE0020", "invalid xsl:expose component"));
+    }
+    let visibility = required(n, "visibility")?.trim();
+    if !matches!(visibility, "public" | "private" | "final" | "abstract") {
+        return Err(static_error(n, "XTSE0020", "invalid xsl:expose visibility"));
+    }
+    let patterns = required(n, "names")?
+        .split_whitespace()
+        .map(|text| parse_name_pattern(n, text, component))
+        .collect::<Result<Vec<_>, _>>()?;
+    EXPOSES.with(|rules| {
+        rules.borrow_mut().push(ExposeRule {
+            component: component.to_owned(),
+            patterns,
+            visibility: visibility.to_owned(),
+        });
+    });
+    Ok(())
+}
+/// Check the package's `xsl:expose` declarations against the components it declared: a name must
+/// match a component of the right kind, and visibility can only be reduced.
+fn validate_exposes(root: Node<'_, '_>) -> Result<(), Diagnostic> {
+    let rank = |visibility: &str| match visibility {
+        "private" => 0,
+        "final" => 1,
+        "public" => 2,
+        _ => 3,
+    };
+    let declared = DECLARED.with(|d| d.borrow().clone());
+    let rules = EXPOSES.with(|r| std::mem::take(&mut *r.borrow_mut()));
+    for rule in rules {
+        // Components named explicitly are checked; wildcards only adjust what they may.
+        let mut matched: Vec<&DeclaredComponent> = vec![];
+        let mut explicit: Vec<&DeclaredComponent> = vec![];
+        for pattern in &rule.patterns {
+            let found: Vec<&DeclaredComponent> = declared
+                .iter()
+                .filter(|c| {
+                    // Parameters are not variables for the purpose of xsl:expose.
+                    (rule.component == "*" && c.kind != "param") || rule.component == c.kind
+                })
+                .filter(|c| {
+                    let (uri, local) = split_name(&c.name);
+                    pattern
+                        .uri
+                        .as_ref()
+                        .is_none_or(|u| *u == uri.clone().unwrap_or_default())
+                        && pattern.local.as_ref().is_none_or(|l| *l == local)
+                        && pattern.arity.is_none_or(|a| c.arity == Some(a))
+                })
+                .collect();
+            let wildcard = pattern.local.is_none();
+            if found.is_empty() && !wildcard {
+                return Err(static_error(
+                    root,
+                    "XTSE3020",
+                    "xsl:expose names a component the package does not declare",
+                ));
+            }
+            if !wildcard {
+                explicit.extend(found.iter().copied());
+            }
+            matched.extend(found);
+        }
+        if rule.visibility == "abstract" {
+            // Only a component declared abstract can be exposed as abstract.
+            let not_abstract = matched
+                .iter()
+                .filter(|c| c.visibility.as_deref() != Some("abstract"))
+                .collect::<Vec<_>>();
+            if !not_abstract.is_empty() {
+                let any_declared = not_abstract.iter().any(|c| c.visibility.is_some());
+                let code = if any_declared && not_abstract.iter().all(|c| c.kind != "mode") {
+                    "XTSE3010"
+                } else {
+                    "XTSE3025"
+                };
+                return Err(static_error(
+                    root,
+                    code,
+                    "a component cannot be exposed as abstract unless it is declared abstract",
+                ));
+            }
+            continue;
+        }
+        for component in explicit {
+            // Without a visibility attribute, xsl:expose decides; a declared one can only shrink.
+            let Some(declared_visibility) = component.visibility.as_deref() else {
+                continue;
+            };
+            if rank(&rule.visibility) > rank(declared_visibility) {
+                return Err(static_error(
+                    root,
+                    "XTSE3010",
+                    format!(
+                        "xsl:expose cannot raise the visibility of {} from {declared_visibility} to {}",
+                        component.name, rule.visibility
+                    ),
+                ));
+            }
+        }
+    }
+    Ok(())
 }
 /// `xsl:override` may contain only overriding templates, functions, variables, parameters and
 /// attribute sets; modes, keys, accumulators and the like cannot be overridden.
