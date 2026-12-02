@@ -514,6 +514,16 @@ impl Output {
                 "run",
             ));
         };
+        if prefix.is_empty()
+            && !uri.is_empty()
+            && open.element.name.uri.as_deref().is_none_or(str::is_empty)
+        {
+            return Err(Diagnostic::new(
+                "XTDE0440",
+                "a default namespace cannot be declared on an element in no namespace",
+                "run",
+            ));
+        }
         if let Some(existing) = open.element.namespaces.get(prefix).cloned()
             && existing != uri
         {

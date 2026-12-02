@@ -57,3 +57,18 @@ fn stylesheet_functions_do_not_inherit_the_callers_collation() {
         "false"
     );
 }
+
+#[test]
+fn a_default_collation_without_a_recognised_uri_is_a_static_error() {
+    let sheet = r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" default-collation="mailto:nowhere"/>"#;
+    assert_eq!(Stylesheet::compile(sheet).unwrap_err().code, "XTSE0125");
+}
+#[test]
+fn a_default_namespace_cannot_be_declared_on_an_element_in_no_namespace() {
+    let sheet = r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:template match="/"><e><xsl:namespace name="">urn:x</xsl:namespace></e></xsl:template></xsl:stylesheet>"#;
+    let error = Stylesheet::compile(sheet)
+        .unwrap()
+        .transform("<d/>")
+        .unwrap_err();
+    assert_eq!(error.code, "XTDE0440");
+}

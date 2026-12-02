@@ -835,6 +835,17 @@ fn attrs(n: Node<'_, '_>, allowed: &[&str]) -> Result<(), Diagnostic> {
                 || a.namespace() == Some(XSL))
         {
             // Applied by `default_collation` when expressions are parsed.
+            let list = a.value();
+            if !list
+                .split_whitespace()
+                .any(|u| crate::collation::Collation::parse(u).is_ok())
+            {
+                return Err(static_error(
+                    n,
+                    "XTSE0125",
+                    "default-collation contains no recognized collation URI",
+                ));
+            }
             continue;
         }
         if a.namespace().is_none() && a.name() == "expand-text" {
@@ -3414,7 +3425,7 @@ fn body(
                         let collation = match n.attribute("collation") {
                             Some(uri) => {
                                 crate::collation::Collation::parse(uri.trim()).map_err(|_| {
-                                    static_error(n, "XTSE1110", "unsupported collation")
+                                    static_error(n, "XTDE1110", "unsupported collation")
                                 })?
                             }
                             None => match default_collation(n) {
