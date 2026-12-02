@@ -132,10 +132,20 @@ fn unused_extension_namespace_declarations_are_excluded_from_results() {
     );
     assert_eq!(Stylesheet::compile(&unbound).unwrap_err().code, "XTSE1430");
     let extension = source.replace("<out/>", "<ext:operation/>");
+    // An unavailable extension instruction fails when evaluated, or runs its fallback.
     assert_eq!(
-        Stylesheet::compile(&extension).unwrap_err().code,
-        "RUST_XSLT_UNSUPPORTED"
+        Stylesheet::compile(&extension)
+            .unwrap()
+            .transform("<r/>")
+            .unwrap_err()
+            .code,
+        "XTDE1450"
     );
+    let fallback = source.replace(
+        "<out/>",
+        "<ext:operation><xsl:fallback><ok/></xsl:fallback></ext:operation>",
+    );
+    assert_eq!(transform(&fallback, "<r/>").unwrap(), "<ok></ok>");
 }
 
 #[test]

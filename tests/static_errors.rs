@@ -366,3 +366,31 @@ fn a_literal_is_not_a_pattern_step() {
     );
     assert_eq!(compile_error(r#"<xsl:template match="name/child"/>"#), "");
 }
+
+#[test]
+fn misplaced_xslt_elements_and_top_level_content_have_specific_codes() {
+    let wrap = |body: &str| {
+        format!(
+            r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">{body}</xsl:stylesheet>"#
+        )
+    };
+    for (body, code) in [
+        (
+            r#"<xsl:template match="/"><xsl:key name="k" match="*" use="1"/></xsl:template>"#,
+            "XTSE0010",
+        ),
+        (
+            r#"<xsl:template match="/"><xsl:sort select="1"/></xsl:template>"#,
+            "XTSE0010",
+        ),
+        (r#"<xsl:apply-templates/>"#, "XTSE0010"),
+        (r#"text"#, "XTSE0120"),
+        (r#"<element/>"#, "XTSE0130"),
+    ] {
+        assert_eq!(
+            Stylesheet::compile(&wrap(body)).unwrap_err().code,
+            code,
+            "{body}"
+        );
+    }
+}

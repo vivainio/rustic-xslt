@@ -449,6 +449,50 @@ const KNOWN_XSLT_ELEMENTS: &[&str] = &[
     "where-populated",
     "with-param",
 ];
+/// Elements that are only valid as top-level declarations.
+const DECLARATION_ELEMENTS: &[&str] = &[
+    "accept",
+    "accumulator",
+    "attribute-set",
+    "character-map",
+    "decimal-format",
+    "expose",
+    "function",
+    "global-context-item",
+    "import",
+    "import-schema",
+    "include",
+    "key",
+    "mode",
+    "namespace-alias",
+    "output",
+    "override",
+    "package",
+    "param",
+    "preserve-space",
+    "strip-space",
+    "stylesheet",
+    "template",
+    "transform",
+    "use-package",
+    "variable",
+];
+/// Elements that are only valid as children of particular instructions.
+const SUBORDINATE_ELEMENTS: &[&str] = &[
+    "catch",
+    "context-item",
+    "matching-substring",
+    "merge-action",
+    "merge-key",
+    "merge-source",
+    "non-matching-substring",
+    "on-completion",
+    "otherwise",
+    "output-character",
+    "sort",
+    "when",
+    "with-param",
+];
 /// The version in effect at `n`, from its nearest `version` attribute (0.0 when none is found).
 fn effective_version(n: Node<'_, '_>) -> f64 {
     for ancestor in n.ancestors().filter(Node::is_element) {
@@ -2312,7 +2356,11 @@ fn body(
                     "text" => {
                         attrs(n, &["disable-output-escaping"])?;
                         if n.children().any(|c| c.is_element()) {
-                            return Err(error(n, "xsl:text cannot contain elements"));
+                            return Err(static_error(
+                                n,
+                                "XTSE0010",
+                                "xsl:text cannot contain elements",
+                            ));
                         }
                         let text: String = n
                             .children()
@@ -3431,14 +3479,14 @@ fn body(
                             format!("unknown XSLT instruction: {other}"),
                         ));
                     }
-                    "merge-source" | "merge-key" | "merge-action" => {
+                    other
+                        if DECLARATION_ELEMENTS.contains(&other)
+                            || SUBORDINATE_ELEMENTS.contains(&other) =>
+                    {
                         return Err(static_error(
                             n,
                             "XTSE0010",
-                            format!(
-                                "xsl:{} is only allowed inside xsl:merge",
-                                n.tag_name().name()
-                            ),
+                            format!("xsl:{other} is not allowed in a sequence constructor"),
                         ));
                     }
                     other => {
@@ -3451,7 +3499,32 @@ fn body(
                     .namespace()
                     .is_some_and(|uri| extensions.contains(uri))
                 {
-                    return Err(error(n, "extension instructions are not supported"));
+                    // No extension instructions are implemented: use the fallback, or fail
+                    // when the instruction is evaluated (XTDE1450).
+                    let fallbacks: Vec<_> = n
+                        .children()
+                        .filter(|c| {
+                            c.is_element()
+                                && c.tag_name().namespace() == Some(XSL)
+                                && c.tag_name().name() == "fallback"
+                        })
+                        .collect();
+                    if fallbacks.is_empty() {
+                        out.push(Instruction::Sequence(Expr::Call(
+                            "error".into(),
+                            vec![Expr::Call(
+                                "QName".into(),
+                                vec![
+                                    Expr::String("http://www.w3.org/2005/xqt-errors".into()),
+                                    Expr::String("XTDE1450".into()),
+                                ],
+                            )],
+                        )));
+                    }
+                    for fallback in fallbacks {
+                        out.extend(body(fallback, depth + 1, false)?);
+                    }
+                    continue;
                 }
                 if n.attribute((XSL, "default-mode")).is_some() {
                     default_mode(n)?;
@@ -4158,7 +4231,7 @@ fn declarations(
     let mut other_seen = false;
     for n in root.children() {
         if n.is_text() && !xml_space(n.text().unwrap_or_default()) {
-            return Err(error(n, "unexpected top-level text"));
+            return Err(static_error(n, "XTSE0120", "unexpected top-level text"));
         }
         if !n.is_element() {
             continue;
@@ -4169,7 +4242,11 @@ fn declarations(
             if n.tag_name().namespace().is_some() {
                 continue;
             }
-            return Err(error(n, "unsupported top-level element"));
+            return Err(static_error(
+                n,
+                "XTSE0130",
+                "top-level elements must be in a namespace",
+            ));
         }
         if use_when_excludes(n)? {
             continue;
@@ -4492,7 +4569,11 @@ fn declarations(
                         && c.tag_name().name() == "param"
                     {
                         if content {
-                            return Err(error(c, "template parameters must precede the body"));
+                            return Err(static_error(
+                                c,
+                                "XTSE0010",
+                                "template parameters must precede the body",
+                            ));
                         }
                         let b = binding(c, true, 0)?;
                         if params.iter().any(|p: &Binding| p.name == b.name) {
@@ -5229,7 +5310,19 @@ fn declarations(
             }
             // Declarations from a later version are ignored in forwards-compatible mode.
             _ if forwards_compatible(n) => {}
-            other => return Err(error(n, format!("unsupported declaration: {other}"))),
+            other
+                if DECLARATION_ELEMENTS.contains(&other)
+                    && !matches!(other, "stylesheet" | "transform" | "package") =>
+            {
+                return Err(error(n, format!("unsupported declaration: {other}")));
+            }
+            other => {
+                return Err(static_error(
+                    n,
+                    "XTSE0010",
+                    format!("xsl:{other} is not allowed as a declaration"),
+                ));
+            }
         }
     }
     if inherited.is_none() && root.tag_name().name() == "package" {
