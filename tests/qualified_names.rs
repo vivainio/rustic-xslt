@@ -371,3 +371,22 @@ fn backwards_compatible_attribute_templates_and_numbers_use_the_first_item() {
         .unwrap();
     assert!(xml.contains(r#"v="7""#), "{xml}");
 }
+
+#[test]
+fn backwards_compatible_format_number_converts_its_first_argument_like_number() {
+    let sheet = |version: &str| {
+        format!(
+            r#"<xsl:stylesheet version="{version}" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output method="text"/><xsl:decimal-format NaN="none"/><xsl:template match="/"><xsl:value-of select="format-number('foo', '#')"/></xsl:template></xsl:stylesheet>"#
+        )
+    };
+    let out = rust_xslt::Stylesheet::compile(&sheet("1.0"))
+        .unwrap()
+        .transform("<d/>")
+        .unwrap();
+    assert_eq!(out, "none");
+    let error = rust_xslt::Stylesheet::compile(&sheet("3.0"))
+        .unwrap()
+        .transform("<d/>")
+        .unwrap_err();
+    assert_eq!(error.code, "XPTY0004");
+}

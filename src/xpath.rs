@@ -5958,6 +5958,11 @@ fn function<'a>(
         };
         let number = match args[0].as_slice() {
             [] => Number::Double(f64::NAN),
+            // Backwards-compatible mode converts the first item as number() would.
+            [item, ..] if backwards => match atomize(item) {
+                Item::Number(n) => n,
+                other => Number::Double(other.number()),
+            },
             [item] => match atomize(item) {
                 Item::Number(n) => n,
                 Item::Untyped(s) => Number::cast("double", &s)?,
