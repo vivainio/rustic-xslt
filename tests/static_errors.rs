@@ -58,3 +58,31 @@ fn unknown_attributes_and_misplaced_content_use_the_specific_codes() {
         "XTSE0010"
     );
 }
+
+#[test]
+fn any_decimal_version_selects_a_behavior() {
+    // '7' + 1 converts the string only in XSLT 1.0 mode; otherwise it is a type error.
+    let run = |version: &str| {
+        Stylesheet::compile(&format!(
+            r#"<xsl:stylesheet version="{version}" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output method="text"/><xsl:template match="/"><xsl:value-of select="'7' + 1"/></xsl:template></xsl:stylesheet>"#
+        ))
+        .and_then(|sheet| sheet.transform("<r/>"))
+        .map_err(|error| error.code)
+    };
+    assert_eq!(run("1.0"), Ok("8".into()));
+    // Below 2.0 is XSLT 1.0 behavior, whatever the minor number.
+    assert_eq!(run("1.1"), Ok("8".into()));
+    // 2.x, 3.0, a bare 3, and higher (forwards-compatible) versions run with XPath 2.0+ typing.
+    for version in ["2.0", "2.5", "3", "3.0", "3.3", "8.5", "25.0"] {
+        assert_eq!(run(version), Err("XPTY0004".into()), "{version}");
+    }
+}
+#[test]
+fn any_xslt_element_may_carry_a_version() {
+    let sheet = Stylesheet::compile(
+        r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output method="text"/>
+        <xsl:template match="/"><xsl:if test="true()" version="3.0">yes</xsl:if></xsl:template></xsl:stylesheet>"#,
+    )
+    .unwrap();
+    assert_eq!(sheet.transform("<r/>").unwrap(), "yes");
+}

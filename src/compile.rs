@@ -256,6 +256,15 @@ fn error(n: Node<'_, '_>, message: impl Into<String>) -> Diagnostic {
         column: pos.col,
     }
 }
+/// Which behavior a `version` value selects: below 2.0 is XSLT 1.0 (backwards compatible), 2.x is
+/// XSLT 2.0, and 3.0 or more is XSLT 3.0 (higher values run in forwards-compatible mode).
+fn version_class(version: &str) -> u8 {
+    match version.trim().parse::<f64>() {
+        Ok(v) if v < 2.0 => 1,
+        Ok(v) if v < 3.0 => 2,
+        _ => 3,
+    }
+}
 fn xslt_version(n: Node<'_, '_>) -> u8 {
     let root = n.document().root_element();
     let version = if root.tag_name().namespace() == Some(XSL) {
@@ -263,11 +272,7 @@ fn xslt_version(n: Node<'_, '_>) -> u8 {
     } else {
         root.attribute((XSL, "version"))
     };
-    match version {
-        Some("1.0") => 1,
-        Some("2.0") => 2,
-        _ => 3,
-    }
+    version.map_or(3, version_class)
 }
 fn static_error(n: Node<'_, '_>, code: &str, message: impl Into<String>) -> Diagnostic {
     let mut e = error(n, message);
@@ -515,8 +520,10 @@ fn attrs(n: Node<'_, '_>, allowed: &[&str]) -> Result<(), Diagnostic> {
                 "exclude-result-prefixes"
                     | "extension-element-prefixes"
                     | "xpath-default-namespace"
+                    | "version"
             )
         {
+            // Standard attributes that any XSLT element may carry.
             continue;
         }
         if a.namespace().is_none() && a.name() == "use-when" {
@@ -5621,9 +5628,6 @@ fn module_version<'a>(root: Node<'a, '_>) -> Result<&'a str, Diagnostic> {
             "the version attribute must be at least 1.0",
         ));
     }
-    if !matches!(version, "1.0" | "2.0" | "3.0") {
-        return Err(error(root, "expected version 1.0, 2.0, or 3.0"));
-    }
     Ok(version)
 }
 
@@ -5731,12 +5735,8 @@ fn compile_inner(source: &str, resolver: Option<Resolver<'_>>) -> Result<Stylesh
         char_map: Default::default(),
         doctype: None,
         text_output: false,
-        backwards: version == "1.0",
-        version: match version {
-            "1.0" => 1,
-            "2.0" => 2,
-            _ => 3,
-        },
+        backwards: version_class(version) == 1,
+        version: version_class(version),
     };
     MODULE_BASE_URI.with(|base| {
         if let Some(uri) = base.borrow().as_ref() {
