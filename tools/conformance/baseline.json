@@ -4004,6 +4004,10 @@
     ],
     [
       "choose",
+      "choose-0107"
+    ],
+    [
+      "choose",
       "choose-0201"
     ],
     [
@@ -4112,6 +4116,10 @@
     ],
     [
       "choose",
+      "choose-1204"
+    ],
+    [
+      "choose",
       "choose-1301"
     ],
     [
@@ -4192,6 +4200,138 @@
     ],
     [
       "collations",
+      "collations-0101"
+    ],
+    [
+      "collations",
+      "collations-0102"
+    ],
+    [
+      "collations",
+      "collations-0104"
+    ],
+    [
+      "collations",
+      "collations-0105"
+    ],
+    [
+      "collations",
+      "collations-0107"
+    ],
+    [
+      "collations",
+      "collations-0108"
+    ],
+    [
+      "collations",
+      "collations-0109"
+    ],
+    [
+      "collations",
+      "collations-0110"
+    ],
+    [
+      "collations",
+      "collations-0111"
+    ],
+    [
+      "collations",
+      "collations-0112"
+    ],
+    [
+      "collations",
+      "collations-0114"
+    ],
+    [
+      "collations",
+      "collations-0115"
+    ],
+    [
+      "collations",
+      "collations-0116"
+    ],
+    [
+      "collations",
+      "collations-0117"
+    ],
+    [
+      "collations",
+      "collations-0118"
+    ],
+    [
+      "collations",
+      "collations-0119"
+    ],
+    [
+      "collations",
+      "collations-0120"
+    ],
+    [
+      "collations",
+      "collations-0121"
+    ],
+    [
+      "collations",
+      "collations-0122"
+    ],
+    [
+      "collations",
+      "collations-0123"
+    ],
+    [
+      "collations",
+      "collations-0125"
+    ],
+    [
+      "collations",
+      "collations-0126"
+    ],
+    [
+      "collations",
+      "collations-0127"
+    ],
+    [
+      "collations",
+      "collations-0128"
+    ],
+    [
+      "collations",
+      "collations-0201"
+    ],
+    [
+      "collations",
+      "collations-0301"
+    ],
+    [
+      "collations",
+      "collations-0401"
+    ],
+    [
+      "collations",
+      "collations-0402"
+    ],
+    [
+      "collations",
+      "collations-0403"
+    ],
+    [
+      "collations",
+      "collations-0501"
+    ],
+    [
+      "collations",
+      "collations-0502"
+    ],
+    [
+      "collations",
+      "collations-0503"
+    ],
+    [
+      "collations",
+      "collations-0601"
+    ],
+    [
+      "collations",
       "collations-1001"
     ],
     [
@@ -4200,7 +4340,19 @@
     ],
     [
       "collations",
+      "collations-1003"
+    ],
+    [
+      "collations",
       "collations-1004"
+    ],
+    [
+      "collations",
+      "collations-1005"
+    ],
+    [
+      "collations",
+      "collations-1006"
     ],
     [
       "construct-node",
@@ -8041,6 +8193,10 @@
     [
       "evaluate",
       "evaluate-047"
+    ],
+    [
+      "evaluate",
+      "evaluate-049"
     ],
     [
       "evaluate",
@@ -27365,6 +27521,10 @@
     [
       "whitespace",
       "whitespace-027"
+    ],
+    [
+      "whitespace",
+      "whitespace-028"
     ],
     [
       "xml-to-json",
