@@ -366,6 +366,9 @@ fn collect(e: Expr, out: &mut Vec<Parts>) -> Result<(), Diagnostic> {
             }
             Ok(())
         }
+        Expr::PathMap(_, right) if matches!(right.as_ref(), Expr::Number(_) | Expr::String(_)) => {
+            Err(invalid_pattern("a literal cannot be a step of a pattern"))
+        }
         Expr::PathMap(left, right) => {
             let (left, right) = match *left {
                 Expr::Path(base, mut steps)

@@ -353,3 +353,16 @@ fn priority_and_namespace_instruction_values_are_validated() {
     );
     assert_eq!(namespace("xml", "http://www.w3.org/XML/1998/namespace"), "");
 }
+
+#[test]
+fn a_literal_is_not_a_pattern_step() {
+    assert_eq!(
+        compile_error(r#"<xsl:template match="name/1223"/>"#),
+        "XTSE0340"
+    );
+    assert_eq!(
+        compile_error(r#"<xsl:template match="name/'x'"/>"#),
+        "XTSE0340"
+    );
+    assert_eq!(compile_error(r#"<xsl:template match="name/child"/>"#), "");
+}
