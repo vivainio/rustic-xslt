@@ -73,3 +73,20 @@ fn a_shadow_attribute_on_the_root_replaces_the_plain_attribute() {
         Some("XTSE0020".into())
     );
 }
+
+#[test]
+fn a_boolean_static_parameter_can_drive_a_shadow_attribute() {
+    let source = r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+      <xsl:output method="text"/>
+      <xsl:param name="on" static="yes" select="false()"/>
+      <xsl:template match="/" _expand-text="{$on}">{1 + 1}</xsl:template>
+    </xsl:stylesheet>"#;
+    // Text value templates are off by default here, and on when the static parameter is true.
+    assert_eq!(compile(source, &[]).transform("<r/>").unwrap(), "{1 + 1}");
+    assert_eq!(
+        compile(source, &[("on", ParameterValue::Boolean(true))])
+            .transform("<r/>")
+            .unwrap(),
+        "2"
+    );
+}

@@ -1056,8 +1056,13 @@ fn collect_shadows(
         }
         let mut value = String::new();
         for part in xpath::with_static_context(|| avt(element, attribute.value()))? {
+            // Like any attribute value template: atomize each item and join with spaces.
             let result = static_eval(element, &part)?;
-            let text = crate::string_functions::string(&result, false, false)?;
+            let text = result
+                .iter()
+                .map(|item| xpath::atomize(item).string())
+                .collect::<Vec<_>>()
+                .join(" ");
             value.push_str(&text);
         }
         if &name[1..] == "select" {
