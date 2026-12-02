@@ -238,6 +238,16 @@ fn run(req: Value) -> Value {
             .get("initialMatchSelection")
             .and_then(Value::as_str)
             .map(str::to_owned),
+        initial_function: req.get("initialFunction").and_then(|f| {
+            let name = f.get("name")?.as_str()?.to_owned();
+            let args = f
+                .get("arguments")?
+                .as_array()?
+                .iter()
+                .filter_map(|a| a.as_str().map(str::to_owned))
+                .collect();
+            Some((name, args))
+        }),
         source_uri: req
             .get("sourceURI")
             .and_then(Value::as_str)

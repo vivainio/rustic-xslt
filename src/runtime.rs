@@ -1049,7 +1049,9 @@ pub(crate) fn transform_all(
     let prepared = crate::whitespace::prepare(sheet, source, false)?;
     let source = prepared.as_deref().unwrap_or(source);
     let absent = source.is_empty()
-        && (options.initial_template.is_some() || options.initial_match_selection.is_some());
+        && (options.initial_template.is_some()
+            || options.initial_match_selection.is_some()
+            || options.initial_function.is_some());
     let doc = crate::parse(if absent { "<_absent/>" } else { source }, "parse")?;
     let root = Focus {
         item: if absent {
@@ -1079,7 +1081,9 @@ pub(crate) fn transform(
     let prepared = crate::whitespace::prepare(sheet, source, false)?;
     let source = prepared.as_deref().unwrap_or(source);
     let absent = source.is_empty()
-        && (options.initial_template.is_some() || options.initial_match_selection.is_some());
+        && (options.initial_template.is_some()
+            || options.initial_match_selection.is_some()
+            || options.initial_function.is_some());
     let doc = crate::parse(if absent { "<_absent/>" } else { source }, "parse")?;
     let root = Focus {
         item: if absent {
@@ -1524,6 +1528,25 @@ fn execute<'a>(
             initial_mode,
             None,
         )]
+    } else if let Some((name, arguments)) = &options.initial_function {
+        let name = crate::qname::external(name)?;
+        let public = budget
+            .functions
+            .get(&(name.clone(), arguments.len()))
+            .is_some_and(|f| f.dynamic_visible && !f.is_abstract);
+        if !public {
+            return Err(Diagnostic::new(
+                "XTDE0041",
+                format!("no public function {name}#{}", arguments.len()),
+                "run",
+            ));
+        }
+        let call = format!("{name}({})", arguments.join(","));
+        let expression = xpath::parse(&call, std::collections::BTreeMap::new())?;
+        let value = xpath::eval(&expression, &root, &globals, budget, 0, sheet.backwards)?;
+        let mut tasks = vec![];
+        emit_value(value, &mut tasks, 0, true);
+        tasks
     } else if let Some(selection) = &options.initial_match_selection {
         // Apply templates to the items the expression selects, not to the source document.
         let expression = xpath::parse(selection, std::collections::BTreeMap::new())?;

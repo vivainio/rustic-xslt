@@ -164,6 +164,9 @@ pub struct TransformOptions {
     /// the initial mode's template rules are applied to instead of the source document itself.
     /// It cannot use namespace prefixes and is ignored when an initial template is named.
     pub initial_match_selection: Option<String>,
+    /// Call a public stylesheet function as the entry point: its expanded name
+    /// (`Q{uri}local`) and one XPath expression per argument. The returned items are the result.
+    pub initial_function: Option<(String, Vec<String>)>,
     /// Absolute URI identifying the principal source document, when known.
     pub source_uri: Option<String>,
     pub limits: Limits,

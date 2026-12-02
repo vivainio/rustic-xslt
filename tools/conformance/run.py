@@ -615,6 +615,15 @@ def run_case(case, base, registry, driver, suite_root=None):
                 request["initialMode"] = "#unnamed"
             else:
                 request["initialMode"] = component_name(part)
+        elif kind == "initial-function":
+            check_attrs(part, ["name"])
+            arguments = []
+            for argument in part:
+                if tag(argument) != "param" or argument.get("select") is None:
+                    raise HarnessError("unsupported initial-function parameter")
+                check_attrs(argument, ["select", "as"])
+                arguments.append(argument.get("select"))
+            request["initialFunction"] = {"name": component_name(part), "arguments": arguments}
         elif kind == "output":
             # Flags that describe the expected result; assertions still decide pass or fail.
             check_attrs(part, ["serialize", "well-formed", "tree"])
@@ -630,7 +639,7 @@ def run_case(case, base, registry, driver, suite_root=None):
     return ("pass", "") if all(r[0] for r in answers) else ("fail", "; ".join(r[1] for r in answers if not r[0]))
 
 def infer_initial_template(request):
-    if request.get("source") or "initialTemplate" in request:
+    if request.get("source") or "initialTemplate" in request or "initialFunction" in request:
         return
     try:
         stylesheet = ET.fromstring(request.get("stylesheet", ""))
