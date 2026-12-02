@@ -319,7 +319,7 @@ fn safe_global_body(body: &[Instruction]) -> Result<(), Diagnostic> {
             }
             Instruction::ValueBody(c)
             | Instruction::Comment(c)
-            | Instruction::Message(c, _)
+            | Instruction::Message(c, ..)
             | Instruction::AssertFailure(c) => content(c)?,
             Instruction::Pi(es, c) => {
                 for e in es {
@@ -435,7 +435,7 @@ fn validate(sheet: &Stylesheet, options: &StreamOptions) -> Result<Vec<Name>, Di
                     }
                     Instruction::ValueBody(c)
                     | Instruction::Comment(c)
-                    | Instruction::Message(c, _)
+                    | Instruction::Message(c, ..)
                     | Instruction::AssertFailure(c) => safe_content(c, &mut bodies)?,
                     Instruction::Pi(parts, c) => {
                         for e in parts {

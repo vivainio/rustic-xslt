@@ -33,7 +33,8 @@ pub(crate) enum Instruction {
     ComputedElement(ComputedName, bool, Vec<Instruction>),
     Attribute(ComputedName, Content),
     Comment(Content),
-    Message(Content, bool),
+    /// Content, `terminate`, and the `error-code` value template with its namespace bindings.
+    Message(Content, bool, Option<(Vec<Expr>, BTreeMap<String, String>)>),
     /// The failing branch of `xsl:assert`: raises XTMM9001 with the message text.
     AssertFailure(Content),
     Pi(Vec<Expr>, Content),
@@ -2913,6 +2914,9 @@ fn body(
                         out.push(Instruction::Message(
                             content(n, depth + 1)?,
                             boolean_attribute(n, "terminate", false)?,
+                            n.attribute("error-code")
+                                .map(|code| Ok::<_, Diagnostic>((avt(n, code)?, namespaces(n))))
+                                .transpose()?,
                         ));
                     }
                     "processing-instruction" => {
@@ -6679,7 +6683,7 @@ fn validate(sheet: &Stylesheet) -> Result<(), Diagnostic> {
                 }
                 Instruction::ValueBody(c)
                 | Instruction::Comment(c)
-                | Instruction::Message(c, _)
+                | Instruction::Message(c, ..)
                 | Instruction::AssertFailure(c) => value(c, &scope, templates)?,
                 Instruction::Pi(n, c) => {
                     parts(n, &scope, templates)?;

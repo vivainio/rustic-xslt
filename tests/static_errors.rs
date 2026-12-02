@@ -266,3 +266,22 @@ fn attribute_values_are_validated_statically() {
     assert_eq!(sort("{'de'}"), "");
     assert_eq!(sort("'de'"), "XTSE0020");
 }
+
+#[test]
+fn terminating_messages_use_their_error_code() {
+    let run = |attr: &str| {
+        Stylesheet::compile(&format!(
+            r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:e="urn:e"><xsl:template match="/"><xsl:message terminate="yes" {attr}>stop</xsl:message></xsl:template></xsl:stylesheet>"#
+        ))
+        .unwrap()
+        .transform("<r/>")
+        .unwrap_err()
+        .code
+    };
+    assert_eq!(run(""), "XTMM9000");
+    assert_eq!(run(r#"error-code="e:boom""#), "Q{urn:e}boom");
+    assert_eq!(run(r#"error-code="plain""#), "Q{}plain");
+    assert_eq!(run(r#"error-code="Q{{urn:x}}y""#), "Q{urn:x}y");
+    // A value that is not a QName reverts to the default code.
+    assert_eq!(run(r#"error-code="1bad""#), "XTMM9000");
+}

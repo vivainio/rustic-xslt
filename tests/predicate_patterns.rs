@@ -98,7 +98,7 @@ fn built_in_policies_handle_atomic_and_function_items() {
             )
             .unwrap_err()
             .code,
-            "SENR0001"
+            "XTDE0450"
         );
     }
     assert_eq!(

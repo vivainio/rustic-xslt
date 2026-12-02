@@ -409,7 +409,8 @@ enum Capture {
     Attribute(result::Name),
     Comment,
     Text,
-    Message(bool),
+    /// `terminate`, and the evaluated `error-code` of a terminating message.
+    Message(bool, Option<String>),
     Assertion,
     Pi(String),
 }
@@ -529,9 +530,13 @@ fn finish_capture(
             output.comment(&value)
         }
         Capture::Assertion => Err(Diagnostic::new("XTMM9001", value, "run")),
-        Capture::Message(terminate) => {
+        Capture::Message(terminate, code) => {
             if terminate {
-                Err(Diagnostic::new("XTMM9000", value, "run"))
+                Err(Diagnostic::new(
+                    code.as_deref().unwrap_or("XTMM9000"),
+                    value,
+                    "run",
+                ))
             } else {
                 budget.messages.push(value);
                 Ok(())
@@ -2459,12 +2464,29 @@ fn run_tasks_inner<'a>(
                             &mut tasks,
                         )?;
                     }
-                    Instruction::Message(content, terminate) => {
+                    Instruction::Message(content, terminate, error_code) => {
+                        let code = match error_code {
+                            Some((parts_list, bindings)) if *terminate => {
+                                let text =
+                                    parts(parts_list, &focus, &env, budget, sheet.backwards)?;
+                                // A value that is not a valid QName falls back to XTMM9000.
+                                crate::qname::resolve(text.trim(), bindings, "XTDE0030")
+                                    .ok()
+                                    .map(|canonical| {
+                                        if canonical.starts_with("Q{") {
+                                            canonical
+                                        } else {
+                                            format!("Q{{}}{canonical}")
+                                        }
+                                    })
+                            }
+                            _ => None,
+                        };
                         let was_raw = suspend_raw(&mut captures);
                         tasks.push(Task::RestoreRaw(was_raw));
                         capture(
                             content,
-                            Capture::Message(*terminate),
+                            Capture::Message(*terminate, code),
                             Frame {
                                 focus,
                                 env,
@@ -2711,8 +2733,8 @@ fn run_tasks_inner<'a>(
                             }
                             Item::Map(_) | Item::Function(_) => {
                                 return Err(Diagnostic::new(
-                                    "SENR0001",
-                                    "a function item cannot be serialized as XML or text",
+                                    "XTDE0450",
+                                    "a function item cannot be added to a constructed tree",
                                     "run",
                                 ));
                             }
@@ -3877,8 +3899,8 @@ fn run_tasks_inner<'a>(
                         }
                         Item::Map(_) | Item::Function(_) => {
                             return Err(Diagnostic::new(
-                                "SENR0001",
-                                "a function item cannot be serialized as XML or text",
+                                "XTDE0450",
+                                "a function item cannot be added to a constructed tree",
                                 "run",
                             ));
                         }
