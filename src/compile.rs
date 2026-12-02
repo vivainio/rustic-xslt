@@ -1739,6 +1739,15 @@ fn compile_merge(n: Node<'_, '_>, depth: usize) -> Result<Instruction, Diagnosti
         };
         let entry = Expr::MapConstructor(vec![
             (string("name"), name),
+            (
+                string("names"),
+                Expr::Sequence(
+                    sources
+                        .iter()
+                        .filter_map(|s| s.attribute("name").map(string))
+                        .collect(),
+                ),
+            ),
             (string("item"), Expr::Context),
             (string("k"), Expr::ArraySquare(keys)),
         ]);

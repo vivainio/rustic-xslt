@@ -61,3 +61,21 @@ fn merge_is_validated_statically() {
         "XTDE3480"
     );
 }
+
+#[test]
+fn current_merge_group_with_an_unknown_source_name_is_an_error() {
+    let run = |name: &str| {
+        rust_xslt::Stylesheet::compile(&format!(
+            r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output method="text"/><xsl:template match="/"><xsl:merge>
+                <xsl:merge-source name="one" select="r/i"><xsl:merge-key select="string(.)"/></xsl:merge-source>
+                <xsl:merge-source name="two" select="r/j"><xsl:merge-key select="string(.)"/></xsl:merge-source>
+                <xsl:merge-action><xsl:value-of select="count(current-merge-group('{name}'))"/></xsl:merge-action>
+            </xsl:merge></xsl:template></xsl:stylesheet>"#
+        ))
+        .unwrap()
+        .transform("<r><i>a</i><j>b</j></r>")
+    };
+    // A known source with no members in a group is fine; an unknown one is XTDE3490.
+    assert_eq!(run("one").unwrap(), "10");
+    assert_eq!(run("three").unwrap_err().code, "XTDE3490");
+}

@@ -3493,6 +3493,20 @@ fn call_named<'a>(
             None => None,
         };
         let mut items = vec![];
+        if let (Some(wanted), Some(first)) = (&wanted, group.first()) {
+            let entry = crate::maps::entries(std::slice::from_ref(first))?;
+            let known = entry.get(&Item::String("names".into()));
+            if !known.is_some_and(|names| {
+                names
+                    .iter()
+                    .any(|n| matches!(n, Item::String(s) if s == wanted))
+            }) {
+                return Err(err(
+                    "XTDE3490",
+                    "current-merge-group() names a merge source that does not exist",
+                ));
+            }
+        }
         for member in group {
             budget.tick()?;
             let entry = crate::maps::entries(std::slice::from_ref(member))?;
