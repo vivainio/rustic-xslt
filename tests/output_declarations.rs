@@ -170,3 +170,23 @@ fn invalid_serialization_booleans_are_static_errors() {
         );
     }
 }
+
+#[test]
+fn normalization_form_normalizes_the_serialized_result() {
+    let run = |form: &str| {
+        Stylesheet::compile(&format!(
+            r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output method="text" normalization-form="{form}"/><xsl:template match="/">e&#x301;&#xe9;&#xfb01;</xsl:template></xsl:stylesheet>"#
+        ))
+        .and_then(|sheet| sheet.transform("<r/>"))
+        .map_err(|error| error.code)
+    };
+    // e + combining acute, precomposed é, and the fi ligature.
+    assert_eq!(run("none").unwrap(), "e\u{301}\u{e9}\u{fb01}");
+    assert_eq!(run("NFC").unwrap(), "\u{e9}\u{e9}\u{fb01}");
+    assert_eq!(run("NFD").unwrap(), "e\u{301}e\u{301}\u{fb01}");
+    assert_eq!(run("NFKC").unwrap(), "\u{e9}\u{e9}fi");
+    assert_eq!(run("NFKD").unwrap(), "e\u{301}e\u{301}fi");
+    // Forms this processor does not implement are a serialization error.
+    assert_eq!(run("fully-normalized"), Err("SESU0011".into()));
+    assert_eq!(run("ABC"), Err("SESU0011".into()));
+}

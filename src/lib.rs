@@ -202,6 +202,7 @@ pub struct Stylesheet {
     media_type: Option<String>,
     encoding: result::Encoding,
     unsupported_encoding: Option<String>,
+    normalization: result::Normalization,
     cdata_elements: std::sync::Arc<Vec<String>>,
     character_maps: std::collections::BTreeMap<String, std::collections::BTreeMap<char, String>>,
     char_map: std::sync::Arc<std::collections::BTreeMap<char, String>>,

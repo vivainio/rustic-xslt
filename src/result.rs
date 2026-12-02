@@ -15,6 +15,47 @@ pub(crate) struct Element {
     pub attributes: Vec<(Name, String)>,
     pub inherit_namespaces: bool,
 }
+/// The `normalization-form` serialization parameter.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub(crate) enum Normalization {
+    #[default]
+    None,
+    Nfc,
+    Nfd,
+    Nfkc,
+    Nfkd,
+    /// A form this processor does not implement (such as fully-normalized): SESU0011 at run time.
+    Unsupported(String),
+}
+impl Normalization {
+    pub fn parse(name: Option<&str>) -> Self {
+        match name.map(str::trim) {
+            None | Some("none") => Self::None,
+            Some("NFC") => Self::Nfc,
+            Some("NFD") => Self::Nfd,
+            Some("NFKC") => Self::Nfkc,
+            Some("NFKD") => Self::Nfkd,
+            Some(other) => Self::Unsupported(other.to_owned()),
+        }
+    }
+    pub fn apply(&self, text: &str) -> Result<String, Diagnostic> {
+        use unicode_normalization::UnicodeNormalization;
+        Ok(match self {
+            Self::None => text.to_owned(),
+            Self::Nfc => text.nfc().collect(),
+            Self::Nfd => text.nfd().collect(),
+            Self::Nfkc => text.nfkc().collect(),
+            Self::Nfkd => text.nfkd().collect(),
+            Self::Unsupported(name) => {
+                return Err(Diagnostic::new(
+                    "SESU0011",
+                    format!("unsupported normalization form: {name}"),
+                    "run",
+                ));
+            }
+        })
+    }
+}
 /// The markup flavour of the final serialization.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) enum Markup {
@@ -225,6 +266,7 @@ pub(crate) struct Serialization {
     pub markup: Markup,
     pub encoding: Encoding,
     pub unsupported_encoding: Option<String>,
+    pub normalization: Normalization,
     pub omit_declaration: bool,
     pub omit_specified: bool,
     pub standalone: Option<bool>,

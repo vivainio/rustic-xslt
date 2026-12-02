@@ -315,6 +315,11 @@ def dependencies(node):
         elif kind == "feature" and value in {"streaming", "schema_aware", "schemaImport", "schemaValidation", "schemaAware", "static_typing", "staticTyping", "streaming-fallback"}:
             if positive:
                 raise ProfileExcluded(f"optional processor profile: {value}")
+        elif kind == "additional_normalization_form":
+            # normalize-unicode and the output parameter support NFC, NFD, NFKC and NFKD.
+            supported = "fully-normalized" not in value
+            if supported != positive:
+                raise ProfileExcluded(f"normalization forms: {value}, satisfied={positive}")
         elif kind == "package_version_resolution":
             # The driver resolves a version range to the highest matching version.
             supported = value in {"highest_version", "unspecified"}

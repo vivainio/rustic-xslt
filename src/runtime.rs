@@ -1564,6 +1564,7 @@ fn execute<'a>(
     } else {
         result
     };
+    let result = sheet.normalization.apply(&result)?;
     let result = sheet
         .encoding
         .apply(&result, !sheet.text_output, sheet.markup)?;

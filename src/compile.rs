@@ -3158,6 +3158,7 @@ fn apply_output_properties(
     sheet.unsupported_encoding = get("encoding")
         .filter(|value| crate::result::Encoding::parse(value).is_none())
         .map(str::to_owned);
+    sheet.normalization = crate::result::Normalization::parse(get("normalization-form"));
     sheet.indent = get("indent") == Some("yes");
     sheet.escape_uri_attributes = get("escape-uri-attributes") != Some("no");
     sheet.undeclare_prefixes = get("undeclare-prefixes") == Some("yes");
@@ -4000,6 +4001,7 @@ fn declarations(
                         "omit-xml-declaration",
                         "encoding",
                         "indent",
+                        "normalization-form",
                         "version",
                         "doctype-public",
                         "doctype-system",
@@ -5740,6 +5742,7 @@ fn compile_inner(source: &str, resolver: Option<Resolver<'_>>) -> Result<Stylesh
         media_type: None,
         encoding: Default::default(),
         unsupported_encoding: None,
+        normalization: Default::default(),
         cdata_elements: Default::default(),
         character_maps: Default::default(),
         char_map: Default::default(),
@@ -5881,6 +5884,7 @@ fn compile_inner(source: &str, resolver: Option<Resolver<'_>>) -> Result<Stylesh
     sheet.media_type = primary.media_type.clone();
     sheet.encoding = primary.encoding;
     sheet.unsupported_encoding = primary.unsupported_encoding.clone();
+    sheet.normalization = primary.normalization.clone();
     sheet.omit_declaration = primary.omit_declaration;
     sheet.standalone = primary.standalone;
     sheet.byte_order_mark = primary.byte_order_mark;
