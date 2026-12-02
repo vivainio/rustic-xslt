@@ -2483,6 +2483,23 @@ fn run_tasks_inner<'a>(
                         )?;
                     }
                     Instruction::Message(content, terminate, error_code) => {
+                        let terminate = &match terminate {
+                            crate::compile::Terminate::Fixed(value) => *value,
+                            crate::compile::Terminate::Dynamic(template) => {
+                                let text = parts(template, &focus, &env, budget, sheet.backwards)?;
+                                match text.trim() {
+                                    "yes" | "true" | "1" => true,
+                                    "no" | "false" | "0" => false,
+                                    _ => {
+                                        return Err(Diagnostic::new(
+                                            "XTDE0030",
+                                            "invalid value for the terminate attribute",
+                                            "run",
+                                        ));
+                                    }
+                                }
+                            }
+                        };
                         let code = match error_code {
                             Some((parts_list, bindings)) if *terminate => {
                                 let text =

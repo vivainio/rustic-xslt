@@ -34,7 +34,11 @@ pub(crate) enum Instruction {
     Attribute(ComputedName, Content),
     Comment(Content),
     /// Content, `terminate`, and the `error-code` value template with its namespace bindings.
-    Message(Content, bool, Option<(Vec<Expr>, BTreeMap<String, String>)>),
+    Message(
+        Content,
+        Terminate,
+        Option<(Vec<Expr>, BTreeMap<String, String>)>,
+    ),
     /// The failing branch of `xsl:assert`: raises XTMM9001 with the message text.
     AssertFailure(Content),
     Pi(Vec<Expr>, Content),
@@ -196,6 +200,12 @@ pub(crate) struct ComputedName {
     pub parts: Vec<Expr>,
     pub namespace: Option<Vec<Expr>>,
     pub bindings: BTreeMap<String, String>,
+}
+/// The `terminate` property of `xsl:message`: fixed, or a value template evaluated at run time.
+#[derive(Debug)]
+pub(crate) enum Terminate {
+    Fixed(bool),
+    Dynamic(Vec<Expr>),
 }
 #[derive(Debug)]
 pub(crate) enum Content {
@@ -2992,9 +3002,30 @@ fn body(
                     }
                     "message" => {
                         attrs(n, &["select", "terminate", "error-code"])?;
+                        // Both select and a sequence constructor may be given: the results are
+                        // concatenated into one message.
+                        let message = match n.attribute("select") {
+                            Some(select)
+                                if n.children().any(|c| {
+                                    c.is_element()
+                                        || c.is_text() && !xml_space(c.text().unwrap_or_default())
+                                }) =>
+                            {
+                                let mut combined = vec![Instruction::Sequence(expr(n, select)?)];
+                                combined.extend(body(n, depth + 1, false)?);
+                                Content::Body(combined, avt(n, "")?)
+                            }
+                            _ => content(n, depth + 1)?,
+                        };
+                        let terminate = match n.attribute("terminate") {
+                            Some(value) if value.contains('{') => {
+                                Terminate::Dynamic(avt(n, value)?)
+                            }
+                            _ => Terminate::Fixed(boolean_attribute(n, "terminate", false)?),
+                        };
                         out.push(Instruction::Message(
-                            content(n, depth + 1)?,
-                            boolean_attribute(n, "terminate", false)?,
+                            message,
+                            terminate,
                             n.attribute("error-code")
                                 .map(|code| Ok::<_, Diagnostic>((avt(n, code)?, namespaces(n))))
                                 .transpose()?,
