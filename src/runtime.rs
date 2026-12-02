@@ -1168,6 +1168,36 @@ fn execute<'a>(
     budget.xpath_only = sheet.xpath_only;
     budget.decimal_formats = sheet.decimal_formats.clone();
     budget.resolver = options.resolver.clone();
+    // The global context item the stylesheet declared it expects, and what global variables see.
+    let global_root = match (&sheet.global_context, &root.item) {
+        (Some(declared), Item::Absent)
+            if declared.usage == crate::compile::ContextUse::Required =>
+        {
+            return Err(Diagnostic::new(
+                "XTDE3086",
+                "the stylesheet requires a global context item and none was supplied",
+                "run",
+            ));
+        }
+        (Some(declared), _) if declared.usage == crate::compile::ContextUse::Absent => Focus {
+            item: Item::Absent,
+            position: 0,
+            size: 0,
+        },
+        (Some(declared), item) if !matches!(item, Item::Absent) => {
+            if let Some(ty) = &declared.ty
+                && !ty.matches(std::slice::from_ref(item))
+            {
+                return Err(Diagnostic::new(
+                    "XTTE0590",
+                    "the global context item does not match its declared type",
+                    "run",
+                ));
+            }
+            root.clone()
+        }
+        _ => root.clone(),
+    };
     let mut parameters = Variables::new();
     for (name, value) in &options.parameters {
         budget.tick()?;
@@ -1313,14 +1343,14 @@ fn execute<'a>(
             }
             let evaluated = match &b.value {
                 BindingValue::Select(e) => {
-                    xpath::eval(e, &root, &globals, budget, 0, sheet.backwards)
+                    xpath::eval(e, &global_root, &globals, budget, 0, sheet.backwards)
                 }
                 BindingValue::Body(body)
                 | BindingValue::Document(body)
                 | BindingValue::Raw(body) => {
                     let env = Rc::new(globals.clone());
                     let frame = Frame {
-                        focus: root.clone(),
+                        focus: global_root.clone(),
                         env: env.clone(),
                         depth: 0,
                         mode: String::new(),

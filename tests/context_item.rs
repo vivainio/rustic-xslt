@@ -99,3 +99,48 @@ fn comments_and_spaces_are_allowed_in_the_declared_type() {
         r#"<xsl:template match="/doc"><xsl:context-item as="element ( doc )"/>ok</xsl:template>"#;
     assert_eq!(run(kind).unwrap(), "ok");
 }
+
+fn global(decl: &str, source: &str) -> Result<String, rust_xslt::Diagnostic> {
+    Stylesheet::compile(&format!(
+        r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:xs="http://www.w3.org/2001/XMLSchema"><xsl:output method="text"/>{decl}
+        <xsl:variable name="v" select="exists(.)"/><xsl:template match="/"><xsl:value-of select="$v"/></xsl:template></xsl:stylesheet>"#
+    ))?
+    .transform(source)
+}
+#[test]
+fn global_context_item_declarations_are_checked() {
+    assert_eq!(
+        global(r#"<xsl:global-context-item as="document-node()"/>"#, "<r/>").unwrap(),
+        "true"
+    );
+    assert_eq!(
+        global(r#"<xsl:global-context-item as="element()"/>"#, "<r/>")
+            .unwrap_err()
+            .code,
+        "XTTE0590"
+    );
+    assert_eq!(
+        global(r#"<xsl:global-context-item use="absent"/>"#, "<r/>")
+            .unwrap_err()
+            .code,
+        "XPDY0002"
+    );
+    assert_eq!(
+        global(
+            r#"<xsl:global-context-item use="absent" as="item()"/>"#,
+            "<r/>"
+        )
+        .unwrap_err()
+        .code,
+        "XTSE3089"
+    );
+    assert_eq!(
+        global(
+            r#"<xsl:global-context-item/><xsl:global-context-item/>"#,
+            "<r/>"
+        )
+        .unwrap_err()
+        .code,
+        "XTSE3087"
+    );
+}

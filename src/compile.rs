@@ -218,6 +218,88 @@ pub(crate) struct Binding {
     pub tunnel: bool,
     pub ty: Option<crate::seqtype::SequenceType>,
 }
+/// `xsl:global-context-item`: the type of the initial context item and whether one is required.
+#[derive(Debug, Clone)]
+pub(crate) struct GlobalContext {
+    pub ty: Option<crate::seqtype::SequenceType>,
+    /// The declared `as` text with whitespace removed, to compare declarations.
+    pub ty_text: String,
+    pub usage: ContextUse,
+}
+thread_local! {
+    /// Modules that have already declared a global context item.
+    static GLOBAL_CONTEXT_MODULES: std::cell::RefCell<Vec<u64>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+    /// Greater than zero while a used (library) package is being compiled.
+    static IN_USED_PACKAGE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+/// Compile an `xsl:global-context-item`, check it against the module's others, and record it when
+/// it belongs to the principal package (a library package's declaration is ignored).
+fn global_context_item(n: Node<'_, '_>, sheet: &mut Stylesheet) -> Result<(), Diagnostic> {
+    attrs(n, &["as", "use"])?;
+    empty(n)?;
+    let usage = match n.attribute("use").map(str::trim) {
+        None | Some("optional") => ContextUse::Optional,
+        Some("required") => ContextUse::Required,
+        Some("absent") => ContextUse::Absent,
+        Some(_) => return Err(static_error(n, "XTSE0020", "invalid use value")),
+    };
+    let ty_text: String = n
+        .attribute("as")
+        .map(|t| t.split_whitespace().collect())
+        .unwrap_or_default();
+    if usage == ContextUse::Absent && n.attribute("as").is_some() {
+        return Err(static_error(
+            n,
+            "XTSE3089",
+            "the as attribute is not allowed with use=\"absent\"",
+        ));
+    }
+    let ty = match n.attribute("as") {
+        Some(text) => {
+            let ty = crate::seqtype::SequenceType::parse(text, &namespaces(n))?;
+            if (ty.min, ty.max) != (1, 1) {
+                return Err(static_error(n, "XTSE0020", "as must be an item type"));
+            }
+            Some(ty)
+        }
+        None => None,
+    };
+    let module = module_fingerprint(n);
+    let duplicate = GLOBAL_CONTEXT_MODULES.with(|seen| {
+        let mut seen = seen.borrow_mut();
+        let duplicate = seen.contains(&module);
+        seen.push(module);
+        duplicate
+    });
+    if duplicate {
+        return Err(static_error(
+            n,
+            "XTSE3087",
+            "a module has more than one xsl:global-context-item",
+        ));
+    }
+    if IN_USED_PACKAGE.with(std::cell::Cell::get) > 0 {
+        return Ok(());
+    }
+    let declared = GlobalContext { ty, ty_text, usage };
+    match &sheet.global_context {
+        Some(existing)
+            if existing.ty_text != declared.ty_text || existing.usage != declared.usage =>
+        {
+            Err(static_error(
+                n,
+                "XTSE3087",
+                "the modules of a package declare different global context items",
+            ))
+        }
+        Some(_) => Ok(()),
+        None => {
+            sheet.global_context = Some(declared);
+            Ok(())
+        }
+    }
+}
 /// How a template treats its context item (`xsl:context-item`).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum ContextUse {
@@ -3589,9 +3671,16 @@ fn imports_of(
                     .stylesheet_sources
                     .insert(uri.clone(), text.clone());
             }
-            with_module_base(module_uri, || {
+            if using_package {
+                IN_USED_PACKAGE.with(|d| d.set(d.get() + 1));
+            }
+            let loaded = with_module_base(module_uri, || {
                 declarations(module_root, state, Some(resolver), depth + 1, None)
-            })?;
+            });
+            if using_package {
+                IN_USED_PACKAGE.with(|d| d.set(d.get() - 1));
+            }
+            loaded?;
             if using_package {
                 // The package just loaded is the most recent one to publish its exports.
                 let id = PACKAGES_SEEN.with(std::cell::Cell::get);
@@ -3690,6 +3779,7 @@ fn declarations(
         }
         record_declared(n, overriding)?;
         match n.tag_name().name() {
+            "global-context-item" => global_context_item(n, sheet)?,
             "use-package" => {
                 // The package itself was loaded with the imports; its overrides are declarations
                 // of this module, so they outrank the package's own components.
@@ -5772,6 +5862,8 @@ fn compile_inner(source: &str, resolver: Option<Resolver<'_>>) -> Result<Stylesh
     PRESCANNED.with(|found| found.borrow_mut().clear());
     USED_MODES.with(|used| used.borrow_mut().clear());
     SORT_KEY_FUNCTIONS.with(|list| list.borrow_mut().clear());
+    GLOBAL_CONTEXT_MODULES.with(|seen| seen.borrow_mut().clear());
+    IN_USED_PACKAGE.with(|d| d.set(0));
     EXPORTS.with(|exports| exports.borrow_mut().clear());
     LOADED_PACKAGES.with(|loaded| loaded.borrow_mut().clear());
     USE_PACKAGE_IDS.with(|ids| ids.borrow_mut().clear());
@@ -5797,6 +5889,7 @@ fn compile_inner(source: &str, resolver: Option<Resolver<'_>>) -> Result<Stylesh
         keys: Default::default(),
         xpath_only: xpath::xpath_only_profile(),
         package: root.tag_name().namespace() == Some(XSL) && root.tag_name().name() == "package",
+        global_context: None,
         abstract_globals: Default::default(),
         attribute_sets: BTreeMap::new(),
         decimal_formats: Default::default(),
