@@ -7924,6 +7924,18 @@
     ],
     [
       "expand-text",
+      "cvt-014"
+    ],
+    [
+      "expand-text",
+      "cvt-015"
+    ],
+    [
+      "expand-text",
+      "cvt-016"
+    ],
+    [
+      "expand-text",
       "cvt-017"
     ],
     [
@@ -9781,6 +9793,10 @@
     [
       "function-lookup",
       "function-lookup-007"
+    ],
+    [
+      "function-lookup",
+      "function-lookup-008"
     ],
     [
       "global-context-item",
