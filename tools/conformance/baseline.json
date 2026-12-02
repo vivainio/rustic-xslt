@@ -6644,6 +6644,10 @@
     ],
     [
       "error",
+      "error-0430a"
+    ],
+    [
+      "error",
       "error-0505a"
     ],
     [
@@ -13476,6 +13480,10 @@
     ],
     [
       "namespace",
+      "namespace-2001"
+    ],
+    [
+      "namespace",
       "namespace-2101"
     ],
     [
@@ -13524,7 +13532,15 @@
     ],
     [
       "namespace",
+      "namespace-2615"
+    ],
+    [
+      "namespace",
       "namespace-2616"
+    ],
+    [
+      "namespace",
+      "namespace-2617"
     ],
     [
       "namespace",
