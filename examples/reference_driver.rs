@@ -248,6 +248,10 @@ fn run(req: Value) -> Value {
                 .collect();
             Some((name, args))
         }),
+        initial_function_check: req
+            .get("initialFunctionCheck")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
         source_uri: req
             .get("sourceURI")
             .and_then(Value::as_str)

@@ -167,6 +167,9 @@ pub struct TransformOptions {
     /// Call a public stylesheet function as the entry point: its expanded name
     /// (`Q{uri}local`) and one XPath expression per argument. The returned items are the result.
     pub initial_function: Option<(String, Vec<String>)>,
+    /// With `initial_function`: an XPath expression over `$result` (the function's return value)
+    /// whose value is emitted instead. Lets a caller test the returned items.
+    pub initial_function_check: Option<String>,
     /// Absolute URI identifying the principal source document, when known.
     pub source_uri: Option<String>,
     pub limits: Limits,

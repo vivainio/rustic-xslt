@@ -1541,8 +1541,23 @@ fn execute<'a>(
                 "run",
             ));
         }
+        let arguments: Vec<String> = arguments.iter().map(|a| format!("({a})")).collect();
         let call = format!("{name}({})", arguments.join(","));
-        let expression = xpath::parse(&call, std::collections::BTreeMap::new())?;
+        let call = match &options.initial_function_check {
+            Some(check) => format!("let $result := {call} return ({check})"),
+            None => call,
+        };
+        let namespaces = [
+            ("xs", "http://www.w3.org/2001/XMLSchema"),
+            ("fn", "http://www.w3.org/2005/xpath-functions"),
+            ("math", "http://www.w3.org/2005/xpath-functions/math"),
+            ("map", "http://www.w3.org/2005/xpath-functions/map"),
+            ("array", "http://www.w3.org/2005/xpath-functions/array"),
+        ]
+        .into_iter()
+        .map(|(p, u)| (p.to_owned(), u.to_owned()))
+        .collect();
+        let expression = xpath::parse(&call, namespaces)?;
         let value = xpath::eval(&expression, &root, &globals, budget, 0, sheet.backwards)?;
         let mut tasks = vec![];
         emit_value(value, &mut tasks, 0, true);

@@ -407,6 +407,10 @@ def preflight(assertion):
             raise HarnessError(f"empty {kind}")
         for a in assertion:
             preflight(a)
+    elif kind in {"assert-eq", "assert-deep-eq", "assert-count", "assert-type", "assert-empty",
+                  "assert-true", "assert-false"}:
+        if not FUNCTION_ENTRY_PENDING:
+            raise HarnessError(f"unsupported assertion: {kind}")
     elif kind not in {"error", "assert-serialization-error", "serialization-matches", "assert-xml", "assert-serialization", "assert-string-value", "assert"}:
         raise HarnessError(f"unsupported assertion: {kind}")
     else:
@@ -425,8 +429,41 @@ def preflight(assertion):
             if assertion.get(attribute) not in {"true", "false", "0", "1"}:
                 raise HarnessError(f"invalid assertion boolean: {attribute}")
 
+FUNCTION_ENTRY_PENDING = False
+FUNCTION_ENTRY = None  # the request of the running test when it enters through initial-function
+
+def function_check(a):
+    # XPath over $result (the initial function's return value) for the sequence assertions.
+    kind, expression = tag(a), text(a).strip()
+    if kind == "assert-eq":
+        return f"$result eq ({expression})"
+    if kind == "assert-deep-eq":
+        return f"deep-equal($result, ({expression}))"
+    if kind == "assert-count":
+        return f"count($result) = {expression}"
+    if kind == "assert-type":
+        return f"$result instance of {expression}"
+    if kind == "assert-empty":
+        return "empty($result)"
+    if kind == "assert-true":
+        return "$result eq true()"
+    if kind == "assert-false":
+        return "$result eq false()"
+    return None
+
 def assertion(a, response, base, driver=None):
     kind = tag(a)
+    if FUNCTION_ENTRY is not None and not response.get("diagnostics") and function_check(a):
+        if driver is None:
+            raise HarnessError("initial-function assertion requires the engine driver")
+        checked = driver.call({**FUNCTION_ENTRY, "initialFunctionCheck": function_check(a)})
+        if checked.get("diagnostics"):
+            e = checked["diagnostics"][0]
+            raise HarnessError(f"initial-function assertion could not be evaluated: {e['code']}: {e['message']}")
+        answer = re.sub(r"^<\?xml[^>]*\?>", "", checked.get("output", ""))
+        if answer not in {"true", "false"}:
+            raise HarnessError("initial-function assertion returned no boolean")
+        return answer == "true", f"{kind} was false"
     if kind == "all-of":
         results = [assertion(c, response, base, driver) for c in a]
         return all(r[0] for r in results), "; ".join(r[1] for r in results if not r[0])
@@ -565,6 +602,9 @@ def run_case(case, base, registry, driver, suite_root=None):
     if result is None or not len(result):
         raise HarnessError("case has no result assertions")
     check_attrs(result, [])
+    global FUNCTION_ENTRY_PENDING
+    test_element = child(case, "test")
+    FUNCTION_ENTRY_PENDING = test_element is not None and child(test_element, "initial-function") is not None
     for a in result:
         preflight(a)
     request = {"source": "", "params": {}, "resourceRoot": str(suite_root or base)}
@@ -634,6 +674,8 @@ def run_case(case, base, registry, driver, suite_root=None):
     stylesheet_modules(request["stylesheet"], request.get("stylesheetURI"), suite_root or base,
                        request.setdefault("resources", {}))
     infer_initial_template(request)
+    global FUNCTION_ENTRY
+    FUNCTION_ENTRY = request if "initialFunction" in request else None
     response = driver.call(request)
     answers = [assertion(a, response, base, driver) for a in result]
     return ("pass", "") if all(r[0] for r in answers) else ("fail", "; ".join(r[1] for r in answers if not r[0]))

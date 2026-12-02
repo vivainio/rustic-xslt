@@ -31,3 +31,17 @@ fn unknown_private_and_wrong_arity_functions_are_not_entry_points() {
         assert_eq!(call(name, &args).unwrap_err().code, "XTDE0041");
     }
 }
+
+#[test]
+fn a_check_expression_tests_the_returned_items() {
+    let options = TransformOptions {
+        initial_function: Some(("Q{urn:f}add".into(), vec!["1".into(), "2".into()])),
+        initial_function_check: Some("$result instance of xs:integer and $result eq 3".into()),
+        ..Default::default()
+    };
+    let out = Stylesheet::compile(SHEET)
+        .unwrap()
+        .transform_with_options("", &options)
+        .unwrap();
+    assert_eq!(out, "true");
+}
