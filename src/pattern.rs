@@ -446,6 +446,8 @@ fn validate_grouping_functions(expression: &Expr) -> Result<(), Diagnostic> {
             let code = match name.as_str() {
                 "current-group" => Some("XTSE1060"),
                 "current-grouping-key" => Some("XTSE1070"),
+                "current-merge-group" => Some("XTSE3470"),
+                "current-merge-key" => Some("XTSE3500"),
                 _ => None,
             };
             if let Some(code) = code {

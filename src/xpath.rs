@@ -3492,7 +3492,7 @@ fn call_named<'a>(
     } else if name == "current-merge-key" {
         vars.get(CURRENT_KEY).cloned().ok_or_else(|| {
             err(
-                "XTDE3480",
+                "XTDE3510",
                 "current-merge-key() is used outside xsl:merge-action",
             )
         })?

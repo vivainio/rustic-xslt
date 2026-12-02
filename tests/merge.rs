@@ -112,3 +112,22 @@ fn merge_key_and_source_attribute_errors() {
         "XTSE0010"
     );
 }
+
+#[test]
+fn merge_functions_are_rejected_in_patterns_and_outside_the_action() {
+    for (pattern, code) in [
+        ("*[current-merge-group()]", "XTSE3470"),
+        ("*[current-merge-key()]", "XTSE3500"),
+    ] {
+        let sheet = format!(
+            r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:template match="{pattern}"/></xsl:stylesheet>"#
+        );
+        assert_eq!(Stylesheet::compile(&sheet).unwrap_err().code, code);
+    }
+    assert_eq!(
+        run("<xsl:value-of select='current-merge-key()'/>")
+            .unwrap_err()
+            .code,
+        "XTDE3510"
+    );
+}
