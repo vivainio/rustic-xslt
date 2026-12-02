@@ -5324,6 +5324,10 @@
     ],
     [
       "current-output-uri",
+      "current-output-uri-007"
+    ],
+    [
+      "current-output-uri",
       "current-output-uri-901"
     ],
     [
@@ -6485,6 +6489,10 @@
     [
       "error",
       "error-0040a"
+    ],
+    [
+      "error",
+      "error-0041a"
     ],
     [
       "error",
@@ -10541,6 +10549,70 @@
     [
       "include",
       "include-0801"
+    ],
+    [
+      "initial-function",
+      "initial-function-001"
+    ],
+    [
+      "initial-function",
+      "initial-function-102a"
+    ],
+    [
+      "initial-function",
+      "initial-function-102b"
+    ],
+    [
+      "initial-function",
+      "initial-function-102d"
+    ],
+    [
+      "initial-function",
+      "initial-function-102e"
+    ],
+    [
+      "initial-function",
+      "initial-function-102f"
+    ],
+    [
+      "initial-function",
+      "initial-function-102g"
+    ],
+    [
+      "initial-function",
+      "initial-function-102h"
+    ],
+    [
+      "initial-function",
+      "initial-function-102i"
+    ],
+    [
+      "initial-function",
+      "initial-function-102j"
+    ],
+    [
+      "initial-function",
+      "initial-function-102k"
+    ],
+    [
+      "initial-function",
+      "initial-function-901"
+    ],
+    [
+      "initial-function",
+      "initial-function-902"
+    ],
+    [
+      "initial-function",
+      "initial-function-903"
+    ],
+    [
+      "initial-function",
+      "initial-function-904"
+    ],
+    [
+      "initial-function",
+      "initial-function-905"
     ],
     [
       "initial-mode",
