@@ -1907,13 +1907,11 @@ fn body(
             if use_when_excludes(n)? {
                 continue;
             }
+            // xsl:fallback is instantiated only when its parent is an instruction the processor
+            // does not know; under any known instruction it does nothing.
             if n.tag_name().namespace() == Some(XSL)
                 && n.tag_name().name() == "fallback"
                 && parent.tag_name().namespace() == Some(XSL)
-                && matches!(
-                    parent.tag_name().name(),
-                    "sequence" | "on-empty" | "on-non-empty" | "map-entry" | "map" | "value-of"
-                )
             {
                 continue;
             }
@@ -3687,7 +3685,7 @@ fn declarations(
             continue;
         }
         // Saxon, and the DocBook stylesheets that depend on it, accept xsl:import after xsl:include.
-        if n.tag_name().name() != "include" {
+        if !matches!(n.tag_name().name(), "include" | "use-package") {
             other_seen = true;
         }
         record_declared(n, overriding)?;

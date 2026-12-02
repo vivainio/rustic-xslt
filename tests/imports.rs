@@ -530,3 +530,11 @@ fn an_override_must_keep_the_overridden_signature() {
         Err("XTSE3070".into())
     );
 }
+
+#[test]
+fn an_import_may_follow_use_package_declarations() {
+    // xsl:use-package, like xsl:include, does not end the section where xsl:import may appear.
+    let ok = lib_error(r#"<xsl:use-package name="urn:lib"/><xsl:import href="late.xsl"/>"#);
+    // late.xsl is not available to lib_module, but the error is a missing module, not misplacement.
+    assert_ne!(ok, Err("XTSE0200".into()));
+}

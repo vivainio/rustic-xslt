@@ -63,3 +63,12 @@ fn iterate_parameters_and_next_iteration_arguments_may_use_a_body() {
         "20/2"
     );
 }
+
+#[test]
+fn xsl_fallback_inside_a_known_instruction_does_nothing() {
+    let got = run(
+        r#"<xsl:iterate select="1 to 3"><xsl:value-of select="."/><xsl:fallback><xsl:text>never</xsl:text></xsl:fallback></xsl:iterate>"#,
+        "<r/>",
+    );
+    assert_eq!(got.unwrap(), "123");
+}
