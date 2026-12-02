@@ -3046,7 +3046,20 @@ fn default_mode(n: Node<'_, '_>) -> Result<String, Diagnostic> {
     }
     Ok(String::new())
 }
+thread_local! {
+    /// Modes used by templates and apply-templates, with the module that uses them.
+    static USED_MODES: std::cell::RefCell<std::collections::BTreeSet<(u64, String)>> =
+        const { std::cell::RefCell::new(std::collections::BTreeSet::new()) };
+}
 fn mode(n: Node<'_, '_>, value: &str, current: bool) -> Result<String, Diagnostic> {
+    let resolved = resolve_mode(n, value, current)?;
+    if resolved != "#current" {
+        let module = module_fingerprint(n);
+        USED_MODES.with(|used| used.borrow_mut().insert((module, resolved.clone())));
+    }
+    Ok(resolved)
+}
+fn resolve_mode(n: Node<'_, '_>, value: &str, current: bool) -> Result<String, Diagnostic> {
     let value = value.trim();
     if value == "#default" {
         return default_mode(n);
@@ -3830,7 +3843,9 @@ fn declarations(
                         .unwrap_or("#default")
                         .split_whitespace()
                         .map(|m| {
-                            mode(n, m, false).map_err(|mut e| {
+                            // A template with no match pattern is in no mode, so it uses none.
+                            let resolve = if p.is_some() { mode } else { resolve_mode };
+                            resolve(n, m, false).map_err(|mut e| {
                                 if e.code == "XTSE0020" {
                                     e.code = "XTSE0550".into();
                                 }
@@ -4997,6 +5012,7 @@ fn compile_inner(source: &str, resolver: Option<Resolver<'_>>) -> Result<Stylesh
     xpath::take_document_uris();
     STATIC_VARIABLES.with(|v| v.borrow_mut().clear());
     PRESCANNED.with(|found| found.borrow_mut().clear());
+    USED_MODES.with(|used| used.borrow_mut().clear());
     let source = expand_shadow_attributes(source)?;
     let source = source.as_ref();
     let doc = crate::parse(source, "compile")?;
@@ -5092,6 +5108,30 @@ fn compile_inner(source: &str, resolver: Option<Resolver<'_>>) -> Result<Stylesh
             0,
             None,
         )?;
+    }
+    if sheet.package
+        && !matches!(
+            root.attribute("declared-modes").map(str::trim),
+            Some("no" | "false" | "0")
+        )
+    {
+        // By default a package must declare every mode its own templates and calls use.
+        let principal = module_fingerprint(root);
+        let undeclared = USED_MODES.with(|used| {
+            used.borrow()
+                .iter()
+                .find(|(module, name)| {
+                    *module == principal && !mode_declarations.contains_key(name)
+                })
+                .map(|(_, name)| name.clone())
+        });
+        if let Some(name) = undeclared {
+            return Err(static_error(
+                root,
+                "XTSE3085",
+                format!("the mode {name:?} is used but not declared"),
+            ));
+        }
     }
     if sheet.namespace_aliases.values().any(|alias| alias.conflict) {
         return Err(Diagnostic::new(

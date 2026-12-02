@@ -202,3 +202,43 @@ fn override_may_contain_only_overriding_declarations() {
         assert_eq!(package_error("", &body), "XTSE0010", "{content}");
     }
 }
+
+#[test]
+fn packages_must_declare_the_modes_they_use() {
+    // A matching template uses the unnamed mode, which the package must declare.
+    assert_eq!(
+        package_error("", r#"<xsl:template match="/">x</xsl:template>"#),
+        "XTSE3085"
+    );
+    assert_eq!(
+        package_error(
+            "",
+            r#"<xsl:mode name="a"/><xsl:template match="/"><xsl:apply-templates mode="b"/></xsl:template><xsl:mode/>"#
+        ),
+        "XTSE3085"
+    );
+    let ok = [
+        r#"<xsl:mode/><xsl:template match="/">x</xsl:template>"#,
+        // A named-only template is in no mode.
+        r#"<xsl:template name="n">x</xsl:template>"#,
+    ];
+    for body in ok {
+        assert!(
+            Stylesheet::compile_with_resolver(
+                &format!(
+                    r#"<xsl:package name="urn:main" version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">{body}</xsl:package>"#
+                ),
+                &package_module
+            )
+            .is_ok(),
+            "{body}"
+        );
+    }
+    assert!(
+        Stylesheet::compile_with_resolver(
+            r#"<xsl:package name="urn:main" version="3.0" declared-modes="no" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:template match="/">x</xsl:template></xsl:package>"#,
+            &package_module
+        )
+        .is_ok()
+    );
+}
