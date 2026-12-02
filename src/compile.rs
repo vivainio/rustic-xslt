@@ -4934,6 +4934,8 @@ struct DeclaredComponent {
     name: String,
     arity: Option<usize>,
     visibility: Option<String>,
+    /// Parameter, result and context-item types: an override must match the original.
+    signature: Signature,
 }
 /// A parsed `names` entry of `xsl:expose`: `None` matches anything.
 struct NamePattern {
@@ -4959,6 +4961,109 @@ fn split_name(name: &str) -> (Option<String>, String) {
     {
         Some((uri, local)) => (Some(uri.to_owned()), local.to_owned()),
         None => (None, name.to_owned()),
+    }
+}
+/// One `xsl:param` of a template or function: name, declared type and whether it is required.
+#[derive(Clone, PartialEq, Eq)]
+struct SignatureParam {
+    name: String,
+    ty: String,
+    required: bool,
+}
+/// The parts of a component an override must preserve.
+#[derive(Clone, PartialEq, Eq)]
+struct Signature {
+    /// The result type, context item and, for functions, determinism.
+    fixed: String,
+    positional: bool,
+    ordinary: Vec<SignatureParam>,
+    tunnel: Vec<SignatureParam>,
+}
+impl Signature {
+    /// May `other` override a component with this signature? A template override keeps every
+    /// ordinary parameter, may add optional ones, and must agree on any tunnel parameter it names;
+    /// function parameters are positional and must match exactly.
+    fn accepts_override(&self, other: &Signature) -> bool {
+        if self.fixed != other.fixed {
+            return false;
+        }
+        if self.positional {
+            return self.ordinary.len() == other.ordinary.len()
+                && self
+                    .ordinary
+                    .iter()
+                    .zip(&other.ordinary)
+                    .all(|(a, b)| a.ty == b.ty);
+        }
+        let by_name =
+            |list: &[SignatureParam], name: &str| list.iter().find(|p| p.name == name).cloned();
+        self.ordinary
+            .iter()
+            .all(|p| by_name(&other.ordinary, &p.name).is_some_and(|q| q.ty == p.ty))
+            && other
+                .ordinary
+                .iter()
+                .all(|q| by_name(&self.ordinary, &q.name).is_some() || !q.required)
+            && other.tunnel.iter().all(|q| {
+                by_name(&self.tunnel, &q.name).is_none_or(|p| p.ty == q.ty)
+                    && by_name(&self.ordinary, &q.name).is_none()
+            })
+    }
+}
+fn component_signature(n: Node<'_, '_>, kind: &str) -> Signature {
+    let squash = |text: &str| text.split_whitespace().collect::<Vec<_>>().join("");
+    let attr = |n: Node<'_, '_>, name: &str| squash(n.attribute(name).unwrap_or(""));
+    let yes = |n: Node<'_, '_>, name: &str| {
+        matches!(n.attribute(name).map(str::trim), Some("yes" | "true" | "1"))
+    };
+    let mut ordinary = vec![];
+    let mut tunnel = vec![];
+    for p in n.children().filter(|c| {
+        c.is_element() && c.tag_name().namespace() == Some(XSL) && c.tag_name().name() == "param"
+    }) {
+        let param = SignatureParam {
+            name: attr(p, "name"),
+            ty: attr(p, "as"),
+            required: yes(p, "required"),
+        };
+        if yes(p, "tunnel") {
+            tunnel.push(param);
+        } else {
+            ordinary.push(param);
+        }
+    }
+    let (fixed, positional) = match kind {
+        "function" => (
+            format!(
+                "as{}new-each-time={}",
+                attr(n, "as"),
+                attr(n, "new-each-time")
+            ),
+            true,
+        ),
+        "template" => {
+            let context = n
+                .children()
+                .find(|c| {
+                    c.is_element()
+                        && c.tag_name().namespace() == Some(XSL)
+                        && c.tag_name().name() == "context-item"
+                })
+                .map(|c| (attr(c, "as"), attr(c, "use")))
+                .unwrap_or_default();
+            (
+                format!("as{};ctx={}/{}", attr(n, "as"), context.0, context.1),
+                false,
+            )
+        }
+        "variable" | "param" => (format!("v:as{}", attr(n, "as")), false),
+        _ => (String::new(), false),
+    };
+    Signature {
+        fixed,
+        positional,
+        ordinary,
+        tunnel,
     }
 }
 /// Note the component a top-level declaration defines, and check it against used packages.
@@ -4996,6 +5101,7 @@ fn record_declared(n: Node<'_, '_>, overriding: bool) -> Result<(), Diagnostic> 
         name,
         arity,
         visibility,
+        signature: component_signature(n, kind),
     };
     check_against_exports(n, &component, overriding)?;
     DECLARED.with(|declared| declared.borrow_mut().push(component));
@@ -5090,6 +5196,7 @@ struct ExportedComponent {
     arity: Option<usize>,
     /// What the used package exports, before any xsl:accept of the using package.
     original: String,
+    signature: Signature,
     visibility: String,
     package: usize,
 }
@@ -5148,6 +5255,20 @@ fn check_against_exports(
                 n,
                 "XTSE3060",
                 format!("the component {} cannot be overridden", component.name),
+            ));
+        }
+        if matches
+            .iter()
+            .filter(|e| matches!(e.original.as_str(), "public" | "abstract"))
+            .any(|e| !e.signature.accepts_override(&component.signature))
+        {
+            return Err(static_error(
+                n,
+                "XTSE3070",
+                format!(
+                    "the override of {} does not match the component's signature",
+                    component.name
+                ),
             ));
         }
     } else if matches
@@ -5292,6 +5413,7 @@ fn validate_exposes(root: Node<'_, '_>) -> Result<(), Diagnostic> {
                         name: c.name.clone(),
                         arity: c.arity,
                         original: visibility.clone(),
+                        signature: c.signature.clone(),
                         visibility,
                         package,
                     }),

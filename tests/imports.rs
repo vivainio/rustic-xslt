@@ -394,6 +394,19 @@ fn lib_module(name: &str) -> Result<String, Diagnostic> {
                  <xsl:template name="shared" visibility="public">other-shared</xsl:template>
                </xsl:package>"#
         }
+        "package:urn:sig@*" => {
+            r#"<xsl:package name="urn:sig" package-version="1.0" version="3.0" declared-modes="no" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:f="urn:f">
+                 <xsl:template name="t" as="xs:string" visibility="public">
+                   <xsl:param name="a" as="xs:string"/>
+                   <xsl:param name="tun" tunnel="yes" as="xs:integer" required="no" select="0"/>
+                   <xsl:sequence select="$a"/>
+                 </xsl:template>
+                 <xsl:function name="f:g" as="xs:integer" visibility="public">
+                   <xsl:param name="x" as="xs:integer"/>
+                   <xsl:sequence select="$x"/>
+                 </xsl:function>
+               </xsl:package>"#
+        }
         _ => {
             return Err(Diagnostic {
                 code: "XTSE3000".into(),
@@ -405,6 +418,11 @@ fn lib_module(name: &str) -> Result<String, Diagnostic> {
         }
     };
     Ok(body.to_owned())
+}
+fn sig_error(over: &str) -> Result<(), String> {
+    lib_error(&format!(
+        r#"<xsl:use-package name="urn:sig"><xsl:override>{over}</xsl:override></xsl:use-package>"#
+    ))
 }
 fn lib_error(body: &str) -> Result<(), String> {
     match Stylesheet::compile_with_resolver(
@@ -469,5 +487,46 @@ fn two_packages_exporting_one_name_conflict_unless_one_is_accepted_hidden() {
 fn a_package_used_twice_is_loaded_once() {
     assert!(
         lib_error(r#"<xsl:use-package name="urn:lib"/><xsl:use-package name="urn:lib"/>"#).is_ok()
+    );
+}
+
+#[test]
+fn an_override_must_keep_the_overridden_signature() {
+    let head = r#"xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:f="urn:f""#;
+    let ok = |body: &str| {
+        sig_error(&format!(
+            r#"<xsl:template name="t" as="xs:string" {head}>{body}</xsl:template>"#
+        ))
+    };
+    // The same parameter, an omitted optional tunnel parameter, an added optional one.
+    assert!(ok(r#"<xsl:param name="a" as="xs:string"/>"#).is_ok());
+    assert!(
+        ok(r#"<xsl:param name="a" as="xs:string"/><xsl:param name="more" select="1"/>"#).is_ok()
+    );
+    assert!(ok(r#"<xsl:param name="a" as="xs:string"/><xsl:param name="tun" tunnel="yes" as="xs:integer" select="1"/>"#).is_ok());
+    for bad in [
+        // A changed parameter type, an omitted parameter, an added required parameter, a tunnel
+        // parameter of the wrong type, or one that was an ordinary parameter.
+        r#"<xsl:param name="a" as="xs:integer"/>"#,
+        "",
+        r#"<xsl:param name="a" as="xs:string"/><xsl:param name="r" required="yes"/>"#,
+        r#"<xsl:param name="a" as="xs:string"/><xsl:param name="tun" tunnel="yes" as="xs:string"/>"#,
+        r#"<xsl:param name="a" as="xs:string" tunnel="yes"/>"#,
+    ] {
+        assert_eq!(ok(bad), Err("XTSE3070".into()), "{bad}");
+    }
+    // The result type must match too, and function parameters are positional.
+    assert_eq!(
+        sig_error(&format!(
+            r#"<xsl:template name="t" as="xs:integer" {head}><xsl:param name="a" as="xs:string"/></xsl:template>"#
+        )),
+        Err("XTSE3070".into())
+    );
+    assert!(sig_error(&format!(r#"<xsl:function name="f:g" as="xs:integer" {head}><xsl:param name="renamed" as="xs:integer"/>1</xsl:function>"#)).is_ok());
+    assert_eq!(
+        sig_error(&format!(
+            r#"<xsl:function name="f:g" as="xs:integer" {head}><xsl:param name="x" as="xs:string"/>1</xsl:function>"#
+        )),
+        Err("XTSE3070".into())
     );
 }
