@@ -4355,6 +4355,26 @@
       "collations-1006"
     ],
     [
+      "collection",
+      "collection-001"
+    ],
+    [
+      "collection",
+      "collection-002"
+    ],
+    [
+      "collection",
+      "collection-003"
+    ],
+    [
+      "collection",
+      "collection-004"
+    ],
+    [
+      "collection",
+      "collection-005"
+    ],
+    [
       "construct-node",
       "construct-node-001"
     ],
@@ -13224,6 +13244,10 @@
     ],
     [
       "merge",
+      "merge-001"
+    ],
+    [
+      "merge",
       "merge-002"
     ],
     [
@@ -13237,6 +13261,18 @@
     [
       "merge",
       "merge-005"
+    ],
+    [
+      "merge",
+      "merge-006"
+    ],
+    [
+      "merge",
+      "merge-007"
+    ],
+    [
+      "merge",
+      "merge-010"
     ],
     [
       "merge",
@@ -13316,6 +13352,10 @@
     ],
     [
       "merge",
+      "merge-036"
+    ],
+    [
+      "merge",
       "merge-037"
     ],
     [
@@ -13385,6 +13425,18 @@
     [
       "merge",
       "merge-066"
+    ],
+    [
+      "merge",
+      "merge-085"
+    ],
+    [
+      "merge",
+      "merge-087"
+    ],
+    [
+      "merge",
+      "merge-088"
     ],
     [
       "merge",
