@@ -378,3 +378,96 @@ fn only_a_component_declared_abstract_can_be_exposed_abstract() {
         Err("XTSE3010".into())
     );
 }
+
+fn lib_module(name: &str) -> Result<String, Diagnostic> {
+    let body = match name {
+        "package:urn:lib@*" => {
+            r#"<xsl:package name="urn:lib" package-version="1.0" version="3.0" declared-modes="no" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+                 <xsl:template name="open" visibility="public">open</xsl:template>
+                 <xsl:template name="closed" visibility="private">closed</xsl:template>
+                 <xsl:template name="sealed" visibility="final">sealed</xsl:template>
+                 <xsl:template name="shared" visibility="public">lib-shared</xsl:template>
+               </xsl:package>"#
+        }
+        "package:urn:other@*" => {
+            r#"<xsl:package name="urn:other" package-version="1.0" version="3.0" declared-modes="no" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+                 <xsl:template name="shared" visibility="public">other-shared</xsl:template>
+               </xsl:package>"#
+        }
+        _ => {
+            return Err(Diagnostic {
+                code: "XTSE3000".into(),
+                message: format!("no package {name}"),
+                phase: "compile",
+                line: 0,
+                column: 0,
+            });
+        }
+    };
+    Ok(body.to_owned())
+}
+fn lib_error(body: &str) -> Result<(), String> {
+    match Stylesheet::compile_with_resolver(
+        &format!(
+            r#"<xsl:package name="urn:main" version="3.0" declared-modes="no" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">{body}</xsl:package>"#
+        ),
+        &lib_module,
+    ) {
+        Ok(_) => Ok(()),
+        Err(error) => Err(error.code),
+    }
+}
+
+#[test]
+fn overrides_must_target_overridable_components() {
+    let over = |name: &str| {
+        format!(
+            r#"<xsl:use-package name="urn:lib"><xsl:override><xsl:template name="{name}">x</xsl:template></xsl:override></xsl:use-package>"#
+        )
+    };
+    assert!(lib_error(&over("open")).is_ok());
+    assert_eq!(lib_error(&over("closed")), Err("XTSE3060".into()));
+    assert_eq!(lib_error(&over("sealed")), Err("XTSE3060".into()));
+    assert_eq!(lib_error(&over("nothing")), Err("XTSE3058".into()));
+}
+#[test]
+fn declaring_an_exposed_component_outside_override_conflicts() {
+    assert_eq!(
+        lib_error(r#"<xsl:use-package name="urn:lib"/><xsl:template name="open">x</xsl:template>"#),
+        Err("XTSE3050".into())
+    );
+    // A private component of the used package is invisible, so it does not clash.
+    assert!(
+        lib_error(
+            r#"<xsl:use-package name="urn:lib"/><xsl:template name="closed">x</xsl:template>"#
+        )
+        .is_ok()
+    );
+}
+#[test]
+fn two_packages_exporting_one_name_conflict_unless_one_is_accepted_hidden() {
+    assert_eq!(
+        lib_error(r#"<xsl:use-package name="urn:lib"/><xsl:use-package name="urn:other"/>"#),
+        Err("XTSE3050".into())
+    );
+    assert!(
+        lib_error(
+            r#"<xsl:use-package name="urn:lib"/>
+               <xsl:use-package name="urn:other"><xsl:accept component="template" names="shared" visibility="hidden"/></xsl:use-package>"#
+        )
+        .is_ok()
+    );
+    // xsl:accept can only make a component less visible.
+    assert_eq!(
+        lib_error(
+            r#"<xsl:use-package name="urn:lib"><xsl:accept component="template" names="closed" visibility="public"/></xsl:use-package>"#
+        ),
+        Err("XTSE3040".into())
+    );
+}
+#[test]
+fn a_package_used_twice_is_loaded_once() {
+    assert!(
+        lib_error(r#"<xsl:use-package name="urn:lib"/><xsl:use-package name="urn:lib"/>"#).is_ok()
+    );
+}

@@ -3445,6 +3445,22 @@ fn imports_of(
             }
         })?;
         let text = expand_shadow_attributes(&text)?.into_owned();
+        if using_package {
+            // A package used more than once (a diamond) is loaded only once.
+            use std::hash::{Hash, Hasher};
+            let mut hasher = std::collections::hash_map::DefaultHasher::new();
+            text.hash(&mut hasher);
+            let fingerprint = hasher.finish();
+            let seen = LOADED_PACKAGES.with(|loaded| {
+                let mut loaded = loaded.borrow_mut();
+                let seen = loaded.contains(&fingerprint);
+                loaded.push(fingerprint);
+                seen
+            });
+            if seen {
+                continue;
+            }
+        }
         let doc = crate::parse(&text, "compile")?;
         let module_root = doc.root_element();
         let _module = enter_module(
@@ -3466,6 +3482,12 @@ fn imports_of(
             with_module_base(module_uri, || {
                 declarations(module_root, state, Some(resolver), depth + 1, None)
             })?;
+            if using_package {
+                // The package just loaded is the most recent one to publish its exports.
+                let id = PACKAGES_SEEN.with(std::cell::Cell::get);
+                let key = (module_fingerprint(n), n.range().start);
+                USE_PACKAGE_IDS.with(|ids| ids.borrow_mut().insert(key, id));
+            }
         }
     }
     Ok(())
@@ -3497,7 +3519,10 @@ fn declarations(
     // Imported modules rank below this module and earlier imports rank below later ones. Imports
     // of included modules belong to the including module, so they are handled here too.
     if inherited.is_none() {
+        let scope_start = PACKAGES_SEEN.with(std::cell::Cell::get);
         imports_of(root, state, resolver, depth)?;
+        // Only the packages this module uses are in scope for its own declarations.
+        EXPORT_SCOPE_START.with(|start| start.set(scope_start));
         // This module's own components start here; used packages have been validated already.
         DECLARED.with(|d| d.borrow_mut().clear());
         EXPOSES.with(|e| e.borrow_mut().clear());
@@ -3553,12 +3578,17 @@ fn declarations(
         if n.tag_name().name() != "include" {
             other_seen = true;
         }
-        record_declared(n);
+        record_declared(n, overriding)?;
         match n.tag_name().name() {
             "use-package" => {
                 // The package itself was loaded with the imports; its overrides are declarations
                 // of this module, so they outrank the package's own components.
                 attrs(n, &["name", "package-version"])?;
+                let used_package = USE_PACKAGE_IDS.with(|ids| {
+                    ids.borrow()
+                        .get(&(module_fingerprint(n), n.range().start))
+                        .copied()
+                });
                 for c in n.children().filter(|c| c.is_element()) {
                     if c.tag_name().namespace() != Some(XSL) {
                         return Err(static_error(
@@ -3571,6 +3601,9 @@ fn declarations(
                         "accept" => {
                             attrs(c, &["component", "names", "visibility"])?;
                             empty(c)?;
+                            if let Some(package) = used_package {
+                                apply_accept(c, package)?;
+                            }
                         }
                         "override" => {
                             attrs(c, &[])?;
@@ -4527,6 +4560,7 @@ fn declarations(
         }
     }
     if inherited.is_none() && root.tag_name().name() == "package" {
+        check_package_collisions(root)?;
         validate_exposes(root)?;
     }
     Ok(())
@@ -4905,8 +4939,8 @@ fn split_name(name: &str) -> (Option<String>, String) {
         None => (None, name.to_owned()),
     }
 }
-/// Note the component a top-level declaration defines.
-fn record_declared(n: Node<'_, '_>) {
+/// Note the component a top-level declaration defines, and check it against used packages.
+fn record_declared(n: Node<'_, '_>, overriding: bool) -> Result<(), Diagnostic> {
     let kind = match n.tag_name().name() {
         "template" => "template",
         "function" => "function",
@@ -4914,16 +4948,16 @@ fn record_declared(n: Node<'_, '_>) {
         "param" => "param",
         "attribute-set" => "attribute-set",
         "mode" => "mode",
-        _ => return,
+        _ => return Ok(()),
     };
     let name = match n.attribute("name") {
         Some(name) => match component_name(n, name) {
             Ok(name) => name,
-            Err(_) => return,
+            Err(_) => return Ok(()),
         },
         // The unnamed mode is declared by an xsl:mode with no name.
         None if kind == "mode" => String::new(),
-        None => return,
+        None => return Ok(()),
     };
     let arity = (kind == "function").then(|| {
         n.children()
@@ -4935,14 +4969,15 @@ fn record_declared(n: Node<'_, '_>) {
             .count()
     });
     let visibility = n.attribute("visibility").map(|v| v.trim().to_owned());
-    DECLARED.with(|declared| {
-        declared.borrow_mut().push(DeclaredComponent {
-            kind,
-            name,
-            arity,
-            visibility,
-        });
-    });
+    let component = DeclaredComponent {
+        kind,
+        name,
+        arity,
+        visibility,
+    };
+    check_against_exports(n, &component, overriding)?;
+    DECLARED.with(|declared| declared.borrow_mut().push(component));
+    Ok(())
 }
 fn parse_name_pattern(n: Node<'_, '_>, text: &str, kind: &str) -> Result<NamePattern, Diagnostic> {
     let (text, arity) = match text.rsplit_once('#') {
@@ -5025,8 +5060,92 @@ fn record_expose(n: Node<'_, '_>) -> Result<(), Diagnostic> {
     });
     Ok(())
 }
+/// A component a used package makes available, with the visibility the using package sees.
+#[derive(Clone)]
+struct ExportedComponent {
+    kind: &'static str,
+    name: String,
+    arity: Option<usize>,
+    /// What the used package exports, before any xsl:accept of the using package.
+    original: String,
+    visibility: String,
+    package: usize,
+}
+thread_local! {
+    /// Fingerprints of the packages already loaded in this compilation.
+    static LOADED_PACKAGES: std::cell::RefCell<Vec<u64>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+    static EXPORTS: std::cell::RefCell<Vec<ExportedComponent>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+    static PACKAGES_SEEN: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// Exports with a package id above this belong to the packages the current module uses.
+    static EXPORT_SCOPE_START: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// The package id each xsl:use-package element loaded, by module fingerprint and position.
+    static USE_PACKAGE_IDS: std::cell::RefCell<std::collections::BTreeMap<(u64, usize), usize>> =
+        const { std::cell::RefCell::new(std::collections::BTreeMap::new()) };
+}
+fn matches_export(
+    export: &ExportedComponent,
+    kind: &str,
+    name: &str,
+    arity: Option<usize>,
+) -> bool {
+    export.kind == kind && export.name == name && export.arity == arity
+}
+/// Check a top-level declaration of the using package against what used packages export.
+/// Declaring an exposed component outside xsl:override is a conflict (XTSE3050); inside
+/// xsl:override the component must exist (XTSE3058) and be overridable (XTSE3060).
+fn check_against_exports(
+    n: Node<'_, '_>,
+    component: &DeclaredComponent,
+    overriding: bool,
+) -> Result<(), Diagnostic> {
+    let scope_start = EXPORT_SCOPE_START.with(std::cell::Cell::get);
+    let matches: Vec<ExportedComponent> = EXPORTS.with(|exports| {
+        exports
+            .borrow()
+            .iter()
+            .filter(|e| e.package > scope_start)
+            .filter(|e| matches_export(e, component.kind, &component.name, component.arity))
+            .cloned()
+            .collect()
+    });
+    if overriding {
+        if matches.is_empty() {
+            return Err(static_error(
+                n,
+                "XTSE3058",
+                format!("there is no component {} to override", component.name),
+            ));
+        }
+        if matches
+            .iter()
+            .all(|e| matches!(e.original.as_str(), "private" | "final" | "hidden"))
+        {
+            return Err(static_error(
+                n,
+                "XTSE3060",
+                format!("the component {} cannot be overridden", component.name),
+            ));
+        }
+    } else if matches
+        .iter()
+        .any(|e| matches!(e.visibility.as_str(), "public" | "final" | "abstract"))
+    {
+        return Err(static_error(
+            n,
+            "XTSE3050",
+            format!(
+                "the component {} is also declared by a used package",
+                component.name
+            ),
+        ));
+    }
+    Ok(())
+}
 /// Check the package's `xsl:expose` declarations against the components it declared: a name must
-/// match a component of the right kind, and visibility can only be reduced.
+/// match a component of the right kind, and visibility can only be reduced. Then record what the
+/// package exports, with the visibility its exposures give each component.
 fn validate_exposes(root: Node<'_, '_>) -> Result<(), Diagnostic> {
     let rank = |visibility: &str| match visibility {
         "private" => 0,
@@ -5036,18 +5155,33 @@ fn validate_exposes(root: Node<'_, '_>) -> Result<(), Diagnostic> {
     };
     let declared = DECLARED.with(|d| d.borrow().clone());
     let rules = EXPOSES.with(|r| std::mem::take(&mut *r.borrow_mut()));
+    let mut effective: Vec<String> = declared
+        .iter()
+        // A global parameter is public unless it says otherwise; other components are private.
+        .map(|c| {
+            c.visibility.clone().unwrap_or_else(|| {
+                if c.kind == "param" {
+                    "public"
+                } else {
+                    "private"
+                }
+                .into()
+            })
+        })
+        .collect();
     for rule in rules {
         // Components named explicitly are checked; wildcards only adjust what they may.
-        let mut matched: Vec<&DeclaredComponent> = vec![];
-        let mut explicit: Vec<&DeclaredComponent> = vec![];
+        let mut matched: Vec<usize> = vec![];
+        let mut explicit: Vec<usize> = vec![];
         for pattern in &rule.patterns {
-            let found: Vec<&DeclaredComponent> = declared
+            let found: Vec<usize> = declared
                 .iter()
-                .filter(|c| {
+                .enumerate()
+                .filter(|(_, c)| {
                     // Parameters are not variables for the purpose of xsl:expose.
                     (rule.component == "*" && c.kind != "param") || rule.component == c.kind
                 })
-                .filter(|c| {
+                .filter(|(_, c)| {
                     let (uri, local) = split_name(&c.name);
                     pattern
                         .uri
@@ -5056,6 +5190,7 @@ fn validate_exposes(root: Node<'_, '_>) -> Result<(), Diagnostic> {
                         && pattern.local.as_ref().is_none_or(|l| *l == local)
                         && pattern.arity.is_none_or(|a| c.arity == Some(a))
                 })
+                .map(|(index, _)| index)
                 .collect();
             let wildcard = pattern.local.is_none();
             if found.is_empty() && !wildcard {
@@ -5074,6 +5209,7 @@ fn validate_exposes(root: Node<'_, '_>) -> Result<(), Diagnostic> {
             // Only a component declared abstract can be exposed as abstract.
             let not_abstract = matched
                 .iter()
+                .map(|&i| &declared[i])
                 .filter(|c| c.visibility.as_deref() != Some("abstract"))
                 .collect::<Vec<_>>();
             if !not_abstract.is_empty() {
@@ -5091,7 +5227,8 @@ fn validate_exposes(root: Node<'_, '_>) -> Result<(), Diagnostic> {
             }
             continue;
         }
-        for component in explicit {
+        for &index in &explicit {
+            let component = &declared[index];
             // Without a visibility attribute, xsl:expose decides; a declared one can only shrink.
             let Some(declared_visibility) = component.visibility.as_deref() else {
                 continue;
@@ -5107,8 +5244,134 @@ fn validate_exposes(root: Node<'_, '_>) -> Result<(), Diagnostic> {
                 ));
             }
         }
+        for &index in &matched {
+            let may_change = match declared[index].visibility.as_deref() {
+                None => true,
+                Some(declared_visibility) => rank(&rule.visibility) <= rank(declared_visibility),
+            };
+            if may_change {
+                effective[index] = rule.visibility.clone();
+            }
+        }
     }
+    let package = PACKAGES_SEEN.with(|seen| {
+        seen.set(seen.get() + 1);
+        seen.get()
+    });
+    EXPORTS.with(|exports| {
+        exports
+            .borrow_mut()
+            .extend(
+                declared
+                    .iter()
+                    .zip(effective)
+                    .map(|(c, visibility)| ExportedComponent {
+                        kind: c.kind,
+                        name: c.name.clone(),
+                        arity: c.arity,
+                        original: visibility.clone(),
+                        visibility,
+                        package,
+                    }),
+            );
+    });
     Ok(())
+}
+/// `xsl:accept`: change how the using package sees the used package's components. Visibility can
+/// only be reduced (XTSE3040); `hidden` removes a component from the using package altogether.
+fn apply_accept(c: Node<'_, '_>, package: usize) -> Result<(), Diagnostic> {
+    let rank = |visibility: &str| match visibility {
+        "hidden" => -1,
+        "private" => 0,
+        "final" => 1,
+        "public" => 2,
+        _ => 3,
+    };
+    let component = c.attribute("component").map(str::trim).unwrap_or("*");
+    if !matches!(
+        component,
+        "template" | "function" | "variable" | "attribute-set" | "mode" | "*"
+    ) {
+        return Err(static_error(c, "XTSE0020", "invalid xsl:accept component"));
+    }
+    let visibility = required(c, "visibility")?.trim();
+    if !matches!(
+        visibility,
+        "public" | "private" | "final" | "abstract" | "hidden"
+    ) {
+        return Err(static_error(c, "XTSE0020", "invalid xsl:accept visibility"));
+    }
+    let patterns = required(c, "names")?
+        .split_whitespace()
+        .map(|text| parse_name_pattern(c, text, component))
+        .collect::<Result<Vec<_>, _>>()?;
+    EXPORTS.with(|exports| {
+        let mut exports = exports.borrow_mut();
+        for pattern in &patterns {
+            let wildcard = pattern.local.is_none();
+            for export in exports.iter_mut().filter(|e| e.package == package) {
+                if !((component == "*" && export.kind != "param") || component == export.kind) {
+                    continue;
+                }
+                let (uri, local) = split_name(&export.name);
+                let matched = pattern
+                    .uri
+                    .as_ref()
+                    .is_none_or(|u| *u == uri.clone().unwrap_or_default())
+                    && pattern.local.as_ref().is_none_or(|l| *l == local)
+                    && pattern.arity.is_none_or(|a| export.arity == Some(a));
+                if !matched {
+                    continue;
+                }
+                if rank(visibility) > rank(&export.original) {
+                    if wildcard {
+                        continue;
+                    }
+                    return Err(static_error(
+                        c,
+                        "XTSE3040",
+                        format!(
+                            "xsl:accept cannot make {} more visible than {}",
+                            export.name, export.original
+                        ),
+                    ));
+                }
+                export.visibility = visibility.to_owned();
+            }
+        }
+        Ok(())
+    })
+}
+/// Two used packages must not both make the same component visible (XTSE3050). Called once all
+/// the module's xsl:accept declarations have been applied.
+fn check_package_collisions(root: Node<'_, '_>) -> Result<(), Diagnostic> {
+    let scope_start = EXPORT_SCOPE_START.with(std::cell::Cell::get);
+    let visible =
+        |e: &ExportedComponent| matches!(e.visibility.as_str(), "public" | "final" | "abstract");
+    EXPORTS.with(|exports| {
+        let exports = exports.borrow();
+        let scoped: Vec<&ExportedComponent> = exports
+            .iter()
+            .filter(|e| e.package > scope_start && visible(e))
+            .collect();
+        for (index, first) in scoped.iter().enumerate() {
+            for second in &scoped[index + 1..] {
+                if first.package != second.package
+                    && matches_export(second, first.kind, &first.name, first.arity)
+                {
+                    return Err(static_error(
+                        root,
+                        "XTSE3050",
+                        format!(
+                            "the component {} is exported by two used packages",
+                            first.name
+                        ),
+                    ));
+                }
+            }
+        }
+        Ok(())
+    })
 }
 /// `xsl:override` may contain only overriding templates, functions, variables, parameters and
 /// attribute sets; modes, keys, accumulators and the like cannot be overridden.
@@ -5269,6 +5532,11 @@ fn compile_inner(source: &str, resolver: Option<Resolver<'_>>) -> Result<Stylesh
     STATIC_VARIABLES.with(|v| v.borrow_mut().clear());
     PRESCANNED.with(|found| found.borrow_mut().clear());
     USED_MODES.with(|used| used.borrow_mut().clear());
+    EXPORTS.with(|exports| exports.borrow_mut().clear());
+    LOADED_PACKAGES.with(|loaded| loaded.borrow_mut().clear());
+    USE_PACKAGE_IDS.with(|ids| ids.borrow_mut().clear());
+    PACKAGES_SEEN.with(|seen| seen.set(0));
+    EXPORT_SCOPE_START.with(|start| start.set(0));
     let source = expand_shadow_attributes(source)?;
     let source = source.as_ref();
     let doc = crate::parse(source, "compile")?;
