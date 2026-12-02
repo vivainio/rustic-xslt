@@ -648,6 +648,10 @@
     ],
     [
       "accumulator",
+      "accumulator-078"
+    ],
+    [
+      "accumulator",
       "accumulator-081"
     ],
     [
@@ -3976,6 +3980,10 @@
     ],
     [
       "character-map",
+      "character-map-027"
+    ],
+    [
+      "character-map",
       "character-map-901"
     ],
     [
@@ -4465,6 +4473,10 @@
     [
       "construct-node",
       "construct-node-023"
+    ],
+    [
+      "construct-node",
+      "construct-node-024"
     ],
     [
       "construct-node",
@@ -6484,11 +6496,31 @@
     ],
     [
       "error",
+      "error-0010a"
+    ],
+    [
+      "error",
+      "error-0010aa"
+    ],
+    [
+      "error",
+      "error-0010ab"
+    ],
+    [
+      "error",
+      "error-0010ac"
+    ],
+    [
+      "error",
       "error-0010ad"
     ],
     [
       "error",
       "error-0010ae"
+    ],
+    [
+      "error",
+      "error-0010af"
     ],
     [
       "error",
@@ -6508,6 +6540,10 @@
     ],
     [
       "error",
+      "error-0010ak"
+    ],
+    [
+      "error",
       "error-0010al"
     ],
     [
@@ -6520,7 +6556,19 @@
     ],
     [
       "error",
+      "error-0010ao"
+    ],
+    [
+      "error",
+      "error-0010ap"
+    ],
+    [
+      "error",
       "error-0010aq"
+    ],
+    [
+      "error",
+      "error-0010ar"
     ],
     [
       "error",
@@ -6529,6 +6577,22 @@
     [
       "error",
       "error-0010at"
+    ],
+    [
+      "error",
+      "error-0010au"
+    ],
+    [
+      "error",
+      "error-0010av"
+    ],
+    [
+      "error",
+      "error-0010aw"
+    ],
+    [
+      "error",
+      "error-0010ax"
     ],
     [
       "error",
@@ -6544,6 +6608,14 @@
     ],
     [
       "error",
+      "error-0010ba"
+    ],
+    [
+      "error",
+      "error-0010c"
+    ],
+    [
+      "error",
       "error-0010d"
     ],
     [
@@ -6553,6 +6625,10 @@
     [
       "error",
       "error-0010f"
+    ],
+    [
+      "error",
+      "error-0010g"
     ],
     [
       "error",
@@ -6588,11 +6664,19 @@
     ],
     [
       "error",
+      "error-0010p"
+    ],
+    [
+      "error",
       "error-0010q"
     ],
     [
       "error",
       "error-0010r"
+    ],
+    [
+      "error",
+      "error-0010s"
     ],
     [
       "error",
@@ -6604,11 +6688,23 @@
     ],
     [
       "error",
+      "error-0010v"
+    ],
+    [
+      "error",
       "error-0010w"
     ],
     [
       "error",
+      "error-0010x"
+    ],
+    [
+      "error",
       "error-0010y"
+    ],
+    [
+      "error",
+      "error-0010z"
     ],
     [
       "error",
@@ -6752,6 +6848,18 @@
     ],
     [
       "error",
+      "error-0120a"
+    ],
+    [
+      "error",
+      "error-0120b"
+    ],
+    [
+      "error",
+      "error-0130a"
+    ],
+    [
+      "error",
       "error-0150a"
     ],
     [
@@ -6808,6 +6916,10 @@
     ],
     [
       "error",
+      "error-0170a"
+    ],
+    [
+      "error",
       "error-0180a"
     ],
     [
@@ -6829,6 +6941,10 @@
     [
       "error",
       "error-0180f"
+    ],
+    [
+      "error",
+      "error-0190a"
     ],
     [
       "error",
@@ -7613,6 +7729,14 @@
     [
       "error",
       "error-1440b"
+    ],
+    [
+      "error",
+      "error-1450a"
+    ],
+    [
+      "error",
+      "error-1450b"
     ],
     [
       "error",
@@ -9029,6 +9153,10 @@
     [
       "extension-functions",
       "extension-functions-0104"
+    ],
+    [
+      "extension-functions",
+      "extension-functions-0106"
     ],
     [
       "for",
@@ -11005,6 +11133,10 @@
     [
       "iterate",
       "iterate-022"
+    ],
+    [
+      "iterate",
+      "iterate-023"
     ],
     [
       "iterate",
@@ -14928,6 +15060,10 @@
     ],
     [
       "namespace-alias",
+      "namespace-alias-0901"
+    ],
+    [
+      "namespace-alias",
       "namespace-alias-0902"
     ],
     [
@@ -17349,6 +17485,30 @@
     [
       "package",
       "package-200"
+    ],
+    [
+      "package",
+      "package-902"
+    ],
+    [
+      "package",
+      "package-903"
+    ],
+    [
+      "package",
+      "package-904"
+    ],
+    [
+      "package",
+      "package-905"
+    ],
+    [
+      "package",
+      "package-905a"
+    ],
+    [
+      "package",
+      "package-905b"
     ],
     [
       "package",
@@ -27388,6 +27548,10 @@
     ],
     [
       "version",
+      "version-005"
+    ],
+    [
+      "version",
       "version-006"
     ],
     [
@@ -27412,6 +27576,10 @@
     ],
     [
       "version",
+      "version-012"
+    ],
+    [
+      "version",
       "version-015"
     ],
     [
@@ -27425,6 +27593,10 @@
     [
       "version",
       "version-019"
+    ],
+    [
+      "version",
+      "version-020"
     ],
     [
       "version",
@@ -27461,6 +27633,10 @@
     [
       "version",
       "version-030"
+    ],
+    [
+      "version",
+      "version-032"
     ],
     [
       "version",
@@ -28297,6 +28473,10 @@
     [
       "xslt-compat",
       "xslt-compat-010"
+    ],
+    [
+      "xslt-compat",
+      "xslt-compat-013"
     ]
   ]
 }
