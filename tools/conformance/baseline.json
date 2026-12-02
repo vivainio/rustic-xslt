@@ -588,6 +588,10 @@
     ],
     [
       "accumulator",
+      "accumulator-034"
+    ],
+    [
+      "accumulator",
       "accumulator-037"
     ],
     [
@@ -9757,6 +9761,58 @@
     [
       "function-lookup",
       "function-lookup-007"
+    ],
+    [
+      "global-context-item",
+      "glob-cxt-item-001"
+    ],
+    [
+      "global-context-item",
+      "glob-cxt-item-002"
+    ],
+    [
+      "global-context-item",
+      "glob-cxt-item-003"
+    ],
+    [
+      "global-context-item",
+      "glob-cxt-item-004"
+    ],
+    [
+      "global-context-item",
+      "glob-cxt-item-005"
+    ],
+    [
+      "global-context-item",
+      "glob-cxt-item-006"
+    ],
+    [
+      "global-context-item",
+      "glob-cxt-item-006err"
+    ],
+    [
+      "global-context-item",
+      "glob-cxt-item-007"
+    ],
+    [
+      "global-context-item",
+      "glob-cxt-item-008"
+    ],
+    [
+      "global-context-item",
+      "glob-cxt-item-010"
+    ],
+    [
+      "global-context-item",
+      "glob-cxt-item-011"
+    ],
+    [
+      "global-context-item",
+      "glob-cxt-item-012"
+    ],
+    [
+      "global-context-item",
+      "glob-cxt-item-013"
     ],
     [
       "higher-order-functions",
