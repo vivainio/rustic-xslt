@@ -7348,6 +7348,14 @@
     ],
     [
       "error",
+      "error-1660b"
+    ],
+    [
+      "error",
+      "error-1660c"
+    ],
+    [
+      "error",
       "error-3000a"
     ],
     [
@@ -17232,6 +17240,10 @@
     ],
     [
       "position",
+      "position-2201"
+    ],
+    [
+      "position",
       "position-2301"
     ],
     [
@@ -23804,7 +23816,19 @@
     ],
     [
       "snapshot",
+      "snapshot-0102"
+    ],
+    [
+      "snapshot",
       "snapshot-0105"
+    ],
+    [
+      "snapshot",
+      "snapshot-0106"
+    ],
+    [
+      "snapshot",
+      "snapshot-0107"
     ],
     [
       "snapshot",
@@ -25933,6 +25957,22 @@
     [
       "use-when",
       "use-when-0431"
+    ],
+    [
+      "validation",
+      "validation-0101"
+    ],
+    [
+      "validation",
+      "validation-0102b"
+    ],
+    [
+      "validation",
+      "validation-0103b"
+    ],
+    [
+      "validation",
+      "validation-0105b"
     ],
     [
       "variable",
