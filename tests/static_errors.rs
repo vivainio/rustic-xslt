@@ -400,3 +400,21 @@ fn an_executed_package_cannot_reference_abstract_templates() {
     let package = r#"<xsl:package name="urn:p" package-version="1.0" version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:template name="main"><xsl:call-template name="t"/></xsl:template><xsl:template name="t" visibility="abstract"/></xsl:package>"#;
     assert_eq!(Stylesheet::compile(package).unwrap_err().code, "XTSE3080");
 }
+
+#[test]
+fn use_when_on_xslt_elements_must_be_unprefixed() {
+    let sheet = |attribute: &str| {
+        format!(
+            r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:template match="/"><r><xsl:value-of select="1" {attribute}/></r></xsl:template></xsl:stylesheet>"#
+        )
+    };
+    for attribute in [r#"xsl:use-when="false()""#, r#"xsl:use-when="true()""#] {
+        assert_eq!(
+            Stylesheet::compile(&sheet(attribute)).unwrap_err().code,
+            "XTSE0090"
+        );
+    }
+    // The unprefixed attribute excludes the element before its other attributes are checked.
+    let excluded = sheet(r#"xsl:use-when="true()" use-when="false()""#);
+    assert!(Stylesheet::compile(&excluded).is_ok());
+}

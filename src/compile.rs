@@ -776,11 +776,14 @@ fn attrs(n: Node<'_, '_>, allowed: &[&str]) -> Result<(), Diagnostic> {
                 "xsl:sequence does not have an as attribute",
             ));
         }
-        if a.namespace() == Some(XSL) && a.name() == "xpath-default-namespace" {
+        if a.namespace() == Some(XSL) && n.tag_name().namespace() == Some(XSL) {
             return Err(static_error(
                 n,
                 "XTSE0090",
-                "xpath-default-namespace must be unprefixed on XSLT elements",
+                format!(
+                    "the {} attribute must be unprefixed on XSLT elements",
+                    a.name()
+                ),
             ));
         }
         if a.namespace() == Some("http://www.w3.org/XML/1998/namespace") && a.name() == "space" {
@@ -1589,7 +1592,10 @@ fn prescan_static(
 /// Whether a `use-when` condition on this element excludes it.
 fn use_when_excludes(n: Node<'_, '_>) -> Result<bool, Diagnostic> {
     let condition = if n.tag_name().namespace() == Some(XSL) {
-        n.attribute("use-when")
+        // `attribute(name)` ignores namespaces, so pick the unprefixed one explicitly.
+        n.attributes()
+            .find(|a| a.namespace().is_none() && a.name() == "use-when")
+            .map(|a| a.value())
     } else {
         n.attribute((XSL, "use-when"))
     };
