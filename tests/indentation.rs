@@ -40,3 +40,14 @@ fn mixed_content_comments_and_defaults_are_preserved() {
         "<a><b></b></a>"
     );
 }
+
+#[test]
+fn suppress_indentation_leaves_the_named_elements_untouched() {
+    let sheet = r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output indent="yes" omit-xml-declaration="yes" suppress-indentation="p"/><xsl:template match="/"><doc><p>a <b><i>x</i></b> c</p><q><r/></q></doc></xsl:template></xsl:stylesheet>"#;
+    let out = rust_xslt::Stylesheet::compile(sheet)
+        .unwrap()
+        .transform("<d/>")
+        .unwrap();
+    assert!(out.contains("<p>a <b><i>x</i></b> c</p>"), "{out}");
+    assert!(out.contains("<q>\n    <r"), "{out}");
+}

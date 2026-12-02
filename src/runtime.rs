@@ -1656,7 +1656,11 @@ fn execute<'a>(
         result.insert_str(0, &prefix);
     }
     let result = if sheet.indent && declaration && !sheet.text_output {
-        crate::indent::indent(&result, sheet.markup == crate::result::Markup::Html)
+        crate::indent::indent(
+            &result,
+            sheet.markup == crate::result::Markup::Html,
+            &sheet.suppress_indentation,
+        )
     } else {
         result
     };
@@ -3187,7 +3191,7 @@ fn run_tasks_inner<'a>(
                         TRY_DEPTH.with(|d| d.set(d.get() - 1));
                         let mut content = result?;
                         if indent && !text_method {
-                            content = crate::indent::indent(&content, markup == Markup::Html);
+                            content = crate::indent::indent(&content, markup == Markup::Html, &[]);
                         }
                         let omit = omit_override
                             .or(settings.omit_specified.then_some(settings.omit_declaration))

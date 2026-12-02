@@ -74,13 +74,45 @@ fn tokenize(xml: &str, html: bool) -> Vec<Token<'_>> {
     tokens
 }
 
+fn suppressed_parent(
+    tokens: &[Token<'_>],
+    open: &[usize],
+    suppressed: &[&str],
+    local: &dyn Fn(&str) -> String,
+) -> bool {
+    // True when some open ancestor is a suppress-indentation element.
+    open.iter().any(|index| match &tokens[*index] {
+        Token::Start { text, .. } => suppressed.contains(&local(text).as_str()),
+        _ => false,
+    })
+}
+
 /// `html` marks HTML output, where void elements such as `<br>` are self-contained.
-pub(crate) fn indent(xml: &str, html: bool) -> String {
+pub(crate) fn indent(xml: &str, html: bool, suppressed: &[String]) -> String {
     let tokens = tokenize(xml, html);
+    // Elements named by suppress-indentation, matched by local name, and everything inside them.
+    let local = |text: &str| -> String {
+        let name: String = text[1..]
+            .chars()
+            .take_while(|c| !c.is_whitespace() && *c != '>' && *c != '/')
+            .collect();
+        name.rsplit(':').next().unwrap_or("").to_owned()
+    };
+    let suppressed: Vec<&str> = suppressed
+        .iter()
+        .map(|name| name.rsplit(['}', ':']).next().unwrap_or(name))
+        .collect();
     // First pass: which elements have character content?
     let mut mixed = vec![false; tokens.len()];
     let mut open: Vec<usize> = vec![];
     for (index, token) in tokens.iter().enumerate() {
+        if let Token::Start { text, .. } = token
+            && (open.last().is_some_and(|parent| mixed[*parent])
+                && suppressed_parent(&tokens, &open, &suppressed, &local)
+                || suppressed.contains(&local(text).as_str()))
+        {
+            mixed[index] = true;
+        }
         match token {
             Token::Start { empty: false, .. } => open.push(index),
             Token::End(_) => {

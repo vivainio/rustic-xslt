@@ -3802,6 +3802,7 @@ struct OutputProperty {
 struct OutputGroup {
     properties: BTreeMap<String, OutputProperty>,
     cdata_elements: Vec<String>,
+    suppress_indentation: Vec<String>,
     character_maps: Vec<String>,
 }
 
@@ -4751,6 +4752,7 @@ fn declarations(
                         "byte-order-mark",
                         "standalone",
                         "cdata-section-elements",
+                        "suppress-indentation",
                         "use-character-maps",
                     ],
                 )?;
@@ -4767,6 +4769,20 @@ fn declarations(
                             .map(|name| component_name(n, name))
                             .collect::<Result<Vec<_>, _>>()?,
                     );
+                }
+                if let Some(names) = n.attribute("suppress-indentation") {
+                    for name in names.split_whitespace() {
+                        let mut expanded = component_name(n, name)?;
+                        if !name.contains(':')
+                            && !name.starts_with("Q{")
+                            && let Some(uri) = n.lookup_namespace_uri(None)
+                        {
+                            expanded = format!("Q{{{uri}}}{name}");
+                        }
+                        if !group.suppress_indentation.contains(&expanded) {
+                            group.suppress_indentation.push(expanded);
+                        }
+                    }
                 }
                 if let Some(names) = n.attribute("cdata-section-elements") {
                     let all = &mut group.cdata_elements;
@@ -4793,6 +4809,7 @@ fn declarations(
                         "name",
                         "use-character-maps",
                         "cdata-section-elements",
+                        "suppress-indentation",
                         "use-when",
                         "expand-text",
                         "default-mode",
@@ -6597,6 +6614,7 @@ fn compile_inner(source: &str, resolver: Option<Resolver<'_>>) -> Result<Stylesh
         unsupported_encoding: None,
         normalization: Default::default(),
         cdata_elements: Default::default(),
+        suppress_indentation: Default::default(),
         character_maps: Default::default(),
         char_map: Default::default(),
         doctype: None,
@@ -6722,6 +6740,7 @@ fn compile_inner(source: &str, resolver: Option<Resolver<'_>>) -> Result<Stylesh
         let mut settings = crate::result::Serialization::default();
         apply_output_properties(&mut settings, &group.properties)?;
         settings.cdata_elements = std::sync::Arc::new(group.cdata_elements);
+        settings.suppress_indentation = std::sync::Arc::new(group.suppress_indentation);
         settings.char_map = std::sync::Arc::new(resolve_character_maps(
             &character_maps,
             &group.character_maps,
@@ -6744,6 +6763,7 @@ fn compile_inner(source: &str, resolver: Option<Resolver<'_>>) -> Result<Stylesh
     sheet.indent = primary.indent;
     sheet.doctype = primary.doctype.clone();
     sheet.cdata_elements = primary.cdata_elements.clone();
+    sheet.suppress_indentation = primary.suppress_indentation.clone();
     sheet.char_map = primary.char_map.clone();
     for (key, function) in SORT_KEY_FUNCTIONS.with(|list| std::mem::take(&mut *list.borrow_mut())) {
         functions.insert(key, function);

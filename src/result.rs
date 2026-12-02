@@ -278,6 +278,8 @@ pub(crate) struct Serialization {
     pub undeclare_prefixes: bool,
     pub doctype: Option<Doctype>,
     pub cdata_elements: std::sync::Arc<Vec<String>>,
+    /// Elements (expanded names) whose content `indent` leaves untouched.
+    pub suppress_indentation: std::sync::Arc<Vec<String>>,
     pub char_map: std::sync::Arc<BTreeMap<char, String>>,
 }
 struct Open {
