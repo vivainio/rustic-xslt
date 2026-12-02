@@ -431,3 +431,13 @@ fn static_variables_can_hold_parsed_xml_and_json_trees() {
         .unwrap();
     assert_eq!(out, "2 3");
 }
+
+#[test]
+fn apply_templates_without_select_needs_a_node_context_item() {
+    let sheet = r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:template match="/"><xsl:for-each select="1 to 2"><xsl:apply-templates/></xsl:for-each></xsl:template></xsl:stylesheet>"#;
+    let error = Stylesheet::compile(sheet)
+        .unwrap()
+        .transform("<d/>")
+        .unwrap_err();
+    assert_eq!(error.code, "XTTE0510");
+}

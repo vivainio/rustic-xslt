@@ -2553,7 +2553,7 @@ fn body(
                         let value = if let Some(s) = unqualified_attribute(n, "select") {
                             expr(n, s)?
                         } else {
-                            expr(n, "node()")?
+                            Expr::ImplicitChildren(Box::new(expr(n, "node()")?))
                         };
                         out.push(Instruction::Apply(
                             value,
@@ -5553,7 +5553,8 @@ fn may_reference_variable(expression: &Expr, name: &str) -> bool {
                 pending.push(base);
                 pending.extend(expressions);
             }
-            Expr::Compat(_, inner)
+            Expr::ImplicitChildren(inner)
+            | Expr::Compat(_, inner)
             | Expr::Collated(_, inner)
             | Expr::Unary(_, inner)
             | Expr::TypeOp(_, inner, _)

@@ -475,7 +475,8 @@ fn validate_grouping_functions(expression: &Expr) -> Result<(), Diagnostic> {
                 pending.push(base);
                 pending.extend(predicates);
             }
-            Expr::Compat(_, e)
+            Expr::ImplicitChildren(e)
+            | Expr::Compat(_, e)
             | Expr::Collated(_, e)
             | Expr::Unary(_, e)
             | Expr::TypeOp(_, e, _)

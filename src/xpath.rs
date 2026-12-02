@@ -50,6 +50,8 @@ pub(crate) struct Step {
 }
 #[derive(Debug, Clone)]
 pub(crate) enum Expr {
+    /// The implicit `child::node()` of `xsl:apply-templates`: the context item must be a node.
+    ImplicitChildren(Box<Expr>),
     /// An expression evaluated with XPath 1.0 backwards-compatible behaviour switched on or off
     /// by a `version` attribute below the stylesheet element.
     Compat(bool, Box<Expr>),
@@ -2377,6 +2379,15 @@ pub(crate) fn eval<'a>(
         vars
     };
     let result = match e {
+        Expr::ImplicitChildren(inner) => {
+            if !matches!(focus.item, Item::Node(_) | Item::Absent) {
+                return Err(err(
+                    "XTTE0510",
+                    "xsl:apply-templates without select needs a node as context item",
+                ));
+            }
+            return eval(inner, focus, vars, budget, depth, backwards);
+        }
         Expr::Compat(on, inner) => {
             // Element-level compatibility keeps XPath 2.0 number formatting (INF, not Infinity).
             let previous = ELEMENT_COMPAT.with(|flag| flag.replace(true));
