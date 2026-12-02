@@ -2696,6 +2696,14 @@
     ],
     [
       "backwards",
+      "backwards-002"
+    ],
+    [
+      "backwards",
+      "backwards-003"
+    ],
+    [
+      "backwards",
       "backwards-009"
     ],
     [
@@ -2777,6 +2785,10 @@
     [
       "backwards",
       "backwards-036"
+    ],
+    [
+      "backwards",
+      "backwards-037"
     ],
     [
       "backwards",
@@ -16108,6 +16120,10 @@
     ],
     [
       "package-version",
+      "package-version-014"
+    ],
+    [
+      "package-version",
       "package-version-015"
     ],
     [
@@ -23668,6 +23684,10 @@
     ],
     [
       "static",
+      "static-015"
+    ],
+    [
+      "static",
       "static-016"
     ],
     [
@@ -25800,6 +25820,10 @@
     ],
     [
       "version",
+      "version-002"
+    ],
+    [
+      "version",
       "version-011"
     ],
     [
@@ -25812,11 +25836,27 @@
     ],
     [
       "version",
+      "version-018"
+    ],
+    [
+      "version",
       "version-019"
     ],
     [
       "version",
+      "version-025"
+    ],
+    [
+      "version",
       "version-025a"
+    ],
+    [
+      "version",
+      "version-026"
+    ],
+    [
+      "version",
+      "version-027"
     ],
     [
       "version",
@@ -26455,6 +26495,10 @@
       "xml-to-json-D511"
     ],
     [
+      "xpath-compat",
+      "xpath-compat-0109"
+    ],
+    [
       "xpath-default-namespace",
       "xpath-default-namespace-0101"
     ],
@@ -26629,6 +26673,10 @@
     [
       "xslt-compat",
       "xslt-compat-008"
+    ],
+    [
+      "xslt-compat",
+      "xslt-compat-009"
     ]
   ]
 }
