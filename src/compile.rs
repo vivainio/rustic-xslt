@@ -3171,10 +3171,15 @@ fn apply_output_properties(
         None | Some("omit") => None,
         value => Some(value == Some("yes")),
     };
-    if get("doctype-public").is_some() || get("doctype-system").is_some() {
+    let html5 = matches!(method, "html" | "xhtml")
+        && get("html-version")
+            .and_then(|version| version.trim().parse::<f64>().ok())
+            .is_some_and(|version| version >= 5.0);
+    if get("doctype-public").is_some() || get("doctype-system").is_some() || html5 {
         sheet.doctype = Some(crate::result::Doctype {
             public: get("doctype-public").map(str::to_owned),
             system: get("doctype-system").map(str::to_owned),
+            html5,
         });
     }
     Ok(())

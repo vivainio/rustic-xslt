@@ -31,13 +31,18 @@ const BOOLEAN_ATTRIBUTES: &[&str] = &[
     "checked", "compact", "declare", "defer", "disabled", "ismap", "multiple", "nohref",
     "noresize", "noshade", "nowrap", "readonly", "selected",
 ];
-fn html_name(name: &Name, markup: Markup) -> Option<String> {
+/// The HTML element name for a result element, when the method treats it as HTML. XHTML 5 also
+/// treats elements in no namespace as XHTML.
+fn html_name(name: &Name, markup: Markup, html5: bool) -> Option<String> {
     let in_html = match markup {
         Markup::Html => name
             .uri
             .as_deref()
             .is_none_or(|u| u.is_empty() || u == XHTML),
-        Markup::Xhtml => name.uri.as_deref() == Some(XHTML),
+        Markup::Xhtml => {
+            name.uri.as_deref() == Some(XHTML)
+                || (html5 && name.uri.as_deref().is_none_or(str::is_empty))
+        }
         Markup::Xml => false,
     };
     in_html.then(|| {
@@ -210,6 +215,8 @@ impl Encoding {
 pub(crate) struct Doctype {
     pub public: Option<String>,
     pub system: Option<String>,
+    /// HTML 5 (`html-version` 5 or more) with no identifiers: the declaration is `<!DOCTYPE html>`.
+    pub html5: bool,
 }
 /// Compiled serialization settings for one named or unnamed output definition.
 #[derive(Debug, Clone, Default)]
@@ -260,6 +267,8 @@ pub(crate) struct Output {
     markup: Markup,
     escape_uri_attributes: bool,
     doctype: Option<Doctype>,
+    /// `html-version` 5 or more: XHTML output also treats no-namespace elements as XHTML.
+    html5: bool,
     /// Expanded names of elements whose text is written as CDATA sections.
     cdata: std::sync::Arc<Vec<String>>,
     /// Character maps: mapped characters are written verbatim, unescaped.
@@ -327,6 +336,7 @@ impl Output {
     /// Apply the stylesheet's serialization method and DOCTYPE to the result document.
     pub fn with_serialization(mut self, markup: Markup, doctype: Option<Doctype>) -> Self {
         self.markup = markup;
+        self.html5 = doctype.as_ref().is_some_and(|d| d.html5);
         self.doctype = doctype;
         self
     }
@@ -351,6 +361,7 @@ impl Output {
             markup: Markup::Xml,
             escape_uri_attributes: true,
             doctype: None,
+            html5: false,
             cdata: Default::default(),
             char_map: Default::default(),
         }
@@ -517,7 +528,7 @@ impl Output {
         }
         let e = open.element.clone();
         let inherited = open.inherited.clone();
-        let html_element = html_name(&e.name, markup);
+        let html_element = html_name(&e.name, markup, self.html5);
         self.push("<")?;
         self.push(&e.name.qname)?;
         for (prefix, uri) in &e.namespaces {
@@ -703,6 +714,17 @@ impl Output {
                 })
                 .transpose()?;
             let declaration = match (&doctype.public, &system) {
+                (None, None) if doctype.html5 => {
+                    // Only a document whose top-level element is html gets the HTML 5 declaration.
+                    let is_html = element.name.local.eq_ignore_ascii_case("html")
+                        && (self.markup == Markup::Html
+                            || element.name.uri.as_deref() == Some(XHTML));
+                    if is_html {
+                        "<!DOCTYPE html>\n".to_owned()
+                    } else {
+                        String::new()
+                    }
+                }
                 (Some(p), Some(s)) => format!("<!DOCTYPE {name} PUBLIC \"{p}\" {s}>\n"),
                 (Some(p), None) if self.markup == Markup::Html => {
                     format!("<!DOCTYPE {name} PUBLIC \"{p}\">\n")
@@ -801,7 +823,7 @@ impl Output {
         if !self.text
             && let Some(open) = self.stack.last()
             && open.pending
-            && html_name(&open.element.name, self.markup)
+            && html_name(&open.element.name, self.markup, self.html5)
                 .is_some_and(|name| VOID_ELEMENTS.contains(&name.as_str()))
         {
             // HTML void elements have no end tag; XHTML writes them as `<br />`.
@@ -853,7 +875,7 @@ impl Output {
             && self
                 .stack
                 .last()
-                .and_then(|open| html_name(&open.element.name, self.markup))
+                .and_then(|open| html_name(&open.element.name, self.markup, self.html5))
                 .is_some_and(|name| name == "script" || name == "style");
         let in_cdata = self.markup != Markup::Html
             && !self.cdata.is_empty()
@@ -1034,7 +1056,7 @@ fn metadata_name(name: &Name, markup: Markup) -> Option<String> {
     if markup == Markup::Xhtml {
         (name.uri.as_deref() == Some(XHTML)).then(|| name.local.clone())
     } else {
-        html_name(name, markup)
+        html_name(name, markup, false)
     }
 }
 

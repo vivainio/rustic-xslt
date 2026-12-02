@@ -2969,7 +2969,12 @@ fn run_tasks_with_conditionals<'a>(
                                 .map(|value| parts(value, &focus, &env, budget, sheet.backwards))
                                 .transpose()?
                                 .or(inherited.public);
-                            doctype = Some(crate::result::Doctype { public, system });
+                            let html5 = inherited.html5 && public.is_none() && system.is_none();
+                            doctype = Some(crate::result::Doctype {
+                                public,
+                                system,
+                                html5,
+                            });
                         }
                         let media = spec
                             .media_type

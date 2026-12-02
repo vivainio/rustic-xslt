@@ -283,3 +283,42 @@ fn xhtml_void_element_recognition_is_case_sensitive() {
         "<div xmlns=\"http://www.w3.org/1999/xhtml\"><br /><BR></BR><img /><IMG></IMG></div>"
     );
 }
+
+#[test]
+fn html5_output_gets_a_short_doctype_only_for_an_html_root() {
+    let run = |method: &str, body: &str| {
+        Stylesheet::compile(&format!(
+            r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output method="{method}" html-version="5.0" omit-xml-declaration="yes"/><xsl:template match="/">{body}</xsl:template></xsl:stylesheet>"#
+        ))
+        .unwrap()
+        .transform("<r/>")
+        .unwrap()
+    };
+    assert_eq!(
+        run("html", "<html><body/></html>"),
+        "<!DOCTYPE html>\n<html><body></body></html>"
+    );
+    assert_eq!(
+        run(
+            "xhtml",
+            r#"<html xmlns="http://www.w3.org/1999/xhtml"><body/></html>"#
+        ),
+        "<!DOCTYPE html>\n<html xmlns=\"http://www.w3.org/1999/xhtml\"><body></body></html>"
+    );
+    // No DOCTYPE when the top-level element is not html.
+    assert_eq!(run("html", "<div/>"), "<div></div>");
+}
+#[test]
+fn xhtml5_treats_unqualified_void_elements_as_xhtml() {
+    let source = |version: &str| {
+        Stylesheet::compile(&format!(
+            r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output method="xhtml" html-version="{version}" omit-xml-declaration="yes"/><xsl:template match="/"><p><br/></p></xsl:template></xsl:stylesheet>"#
+        ))
+        .unwrap()
+        .transform("<r/>")
+        .unwrap()
+    };
+    assert_eq!(source("5.0"), "<p><br /></p>");
+    // Earlier versions keep no-namespace elements out of the XHTML rules.
+    assert_eq!(source("1.0"), "<p><br></br></p>");
+}
