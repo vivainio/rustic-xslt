@@ -118,6 +118,8 @@ pub(crate) struct ResultDocumentSpec {
     pub character_maps: Vec<String>,
     pub doctype_public: Option<Vec<Expr>>,
     pub doctype_system: Option<Vec<Expr>>,
+    /// Elements (expanded names) that `indent` leaves untouched.
+    pub suppress_indentation: Vec<String>,
     pub body: Vec<Instruction>,
 }
 pub(crate) const ERROR_NAMESPACE: &str = "http://www.w3.org/2005/xqt-errors";
@@ -2844,6 +2846,9 @@ fn body(
                                 "doctype-system",
                                 "cdata-section-elements",
                                 "use-character-maps",
+                                "html-version",
+                                "allow-duplicate-names",
+                                "suppress-indentation",
                                 "validation",
                                 "type",
                             ],
@@ -2852,6 +2857,16 @@ fn body(
                             .attribute("encoding")
                             .map(|value| avt(n, value))
                             .transpose()?;
+                        if let Some(version) = n.attribute("html-version")
+                            && !version.contains('{')
+                            && version.trim().parse::<f64>().is_err()
+                        {
+                            return Err(static_error(
+                                n,
+                                "XTSE0020",
+                                "html-version must be a decimal number",
+                            ));
+                        }
                         let method = n.attribute("method");
                         if method.is_some_and(|method| {
                             !method.contains('{')
@@ -2933,6 +2948,24 @@ fn body(
                                 .attribute("doctype-system")
                                 .map(|value| avt(n, value))
                                 .transpose()?,
+                            suppress_indentation: n
+                                .attribute("suppress-indentation")
+                                .unwrap_or("")
+                                .split_whitespace()
+                                .map(|name| {
+                                    let expanded = component_name(n, name)?;
+                                    Ok(
+                                        if !name.contains(':')
+                                            && !name.starts_with("Q{")
+                                            && let Some(uri) = n.lookup_namespace_uri(None)
+                                        {
+                                            format!("Q{{{uri}}}{name}")
+                                        } else {
+                                            expanded
+                                        },
+                                    )
+                                })
+                                .collect::<Result<Vec<_>, Diagnostic>>()?,
                             body: body(n, depth + 1, false)?,
                         })));
                     }

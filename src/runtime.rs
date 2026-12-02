@@ -3191,7 +3191,11 @@ fn run_tasks_inner<'a>(
                         TRY_DEPTH.with(|d| d.set(d.get() - 1));
                         let mut content = result?;
                         if indent && !text_method {
-                            content = crate::indent::indent(&content, markup == Markup::Html, &[]);
+                            content = crate::indent::indent(
+                                &content,
+                                markup == Markup::Html,
+                                &spec.suppress_indentation,
+                            );
                         }
                         let omit = omit_override
                             .or(settings.omit_specified.then_some(settings.omit_declaration))

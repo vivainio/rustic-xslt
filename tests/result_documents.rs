@@ -299,3 +299,21 @@ fn result_document_in_a_temporary_tree_is_an_error() {
             .is_ok()
     );
 }
+
+#[test]
+fn result_document_accepts_suppress_indentation_and_validates_html_version() {
+    let sheet = |attributes: &str| {
+        format!(
+            r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:template match="/"><xsl:result-document href="out.xml" indent="yes" omit-xml-declaration="yes" {attributes}><doc><p>a <b><i>x</i></b> c</p><q><r/></q></doc></xsl:result-document></xsl:template></xsl:stylesheet>"#
+        )
+    };
+    let result =
+        rust_xslt::Stylesheet::compile(&sheet(r#"suppress-indentation="p" html-version="5""#))
+            .unwrap()
+            .transform_with_documents("<d/>", &Default::default())
+            .unwrap();
+    let content = &result.documents[0].content;
+    assert!(content.contains("<p>a <b><i>x</i></b> c</p>"), "{content}");
+    let error = rust_xslt::Stylesheet::compile(&sheet(r#"html-version="five""#)).unwrap_err();
+    assert_eq!(error.code, "XTSE0020");
+}
