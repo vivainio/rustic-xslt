@@ -884,6 +884,14 @@
     ],
     [
       "apply-templates",
+      "apply-templates-001"
+    ],
+    [
+      "apply-templates",
+      "apply-templates-002"
+    ],
+    [
+      "apply-templates",
       "conflict-resolution-0101"
     ],
     [
@@ -7309,6 +7317,10 @@
     [
       "error",
       "error-0505a"
+    ],
+    [
+      "error",
+      "error-0510a"
     ],
     [
       "error",
