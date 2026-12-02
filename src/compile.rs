@@ -694,6 +694,16 @@ fn stylesheet_base_uri(n: Node<'_, '_>) -> Option<String> {
     }
     base
 }
+/// In backwards-compatible mode set by a `version` below the stylesheet element, an attribute
+/// value template or xsl:number value uses only the first item of a sequence.
+fn first_item_in_compat_mode(n: Node<'_, '_>, e: Expr) -> Expr {
+    if local_compat_mode(n) == Some("1") {
+        let one = || Expr::Number(crate::number::Number::Integer(1.into()));
+        Expr::Call("subsequence".into(), vec![e, one(), one()])
+    } else {
+        e
+    }
+}
 /// `Some("1")` / `Some("0")` when a `version` attribute below the stylesheet element sets
 /// backwards-compatible mode on or off; `None` when the stylesheet element's own version applies.
 fn local_compat_mode(n: Node<'_, '_>) -> Option<&'static str> {
@@ -1730,7 +1740,10 @@ fn avt(n: Node<'_, '_>, value: &str) -> Result<Vec<Expr>, Diagnostic> {
                 ));
             }
             let optional = n.document().root_element().attribute("version") == Some("3.0");
-            parts.push(self::expression(n, &expression, optional)?);
+            parts.push(first_item_in_compat_mode(
+                n,
+                self::expression(n, &expression, optional)?,
+            ));
         } else if c == '}' {
             if chars.next() != Some('}') {
                 return Err(static_error(n, "XTSE0370", "unescaped closing AVT brace"));
@@ -2864,7 +2877,10 @@ fn body(
                                 .map(Option::unwrap_or_default)
                         };
                         out.push(Instruction::Number(Box::new(NumberSpec {
-                            value: n.attribute("value").map(|v| expr(n, v)).transpose()?,
+                            value: n
+                                .attribute("value")
+                                .map(|v| expr(n, v).map(|e| first_item_in_compat_mode(n, e)))
+                                .transpose()?,
                             select: n.attribute("select").map(|v| expr(n, v)).transpose()?,
                             level,
                             count: pattern("count")?,

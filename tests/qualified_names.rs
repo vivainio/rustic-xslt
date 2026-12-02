@@ -355,3 +355,19 @@ fn a_version_below_the_stylesheet_element_scopes_backwards_compatibility() {
         .unwrap();
     assert_eq!(out, "1/true|1 2 3|1 2 3");
 }
+
+#[test]
+fn backwards_compatible_attribute_templates_and_numbers_use_the_first_item() {
+    let sheet = r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output method="text"/><xsl:template match="/"><a xsl:version="1.0" v="{(7, 8)}"><xsl:number value="(4, 5)"/></a></xsl:template></xsl:stylesheet>"#;
+    let out = rust_xslt::Stylesheet::compile(sheet)
+        .unwrap()
+        .transform("<d/>")
+        .unwrap();
+    assert_eq!(out, "4");
+    let attribute = r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:template match="/"><a xsl:version="1.0" v="{(7, 8)}"/></xsl:template></xsl:stylesheet>"#;
+    let xml = rust_xslt::Stylesheet::compile(attribute)
+        .unwrap()
+        .transform("<d/>")
+        .unwrap();
+    assert!(xml.contains(r#"v="7""#), "{xml}");
+}
