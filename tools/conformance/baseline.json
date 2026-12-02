@@ -10248,6 +10248,10 @@
     ],
     [
       "iterate",
+      "iterate-004"
+    ],
+    [
+      "iterate",
       "iterate-012"
     ],
     [
@@ -10261,6 +10265,14 @@
     [
       "iterate",
       "iterate-015"
+    ],
+    [
+      "iterate",
+      "iterate-016"
+    ],
+    [
+      "iterate",
+      "iterate-017"
     ],
     [
       "iterate",
@@ -10300,6 +10312,10 @@
     ],
     [
       "iterate",
+      "iterate-030"
+    ],
+    [
+      "iterate",
       "iterate-032"
     ],
     [
@@ -10309,6 +10325,10 @@
     [
       "iterate",
       "iterate-034"
+    ],
+    [
+      "iterate",
+      "iterate-036"
     ],
     [
       "iterate",
@@ -26152,6 +26172,10 @@
     ],
     [
       "version",
+      "version-006"
+    ],
+    [
+      "version",
       "version-011"
     ],
     [
@@ -26996,7 +27020,15 @@
     ],
     [
       "xslt-compat",
+      "xslt-compat-003"
+    ],
+    [
+      "xslt-compat",
       "xslt-compat-006"
+    ],
+    [
+      "xslt-compat",
+      "xslt-compat-007"
     ],
     [
       "xslt-compat",
