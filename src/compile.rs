@@ -2364,12 +2364,9 @@ fn body(
                                 let content = body(n, depth + 1, false)?;
                                 match <[Instruction; 1]>::try_from(content) {
                                     Ok([Instruction::Sequence(e)]) => e,
-                                    Ok(_) | Err(_) => {
-                                        return Err(error(
-                                            n,
-                                            "xsl:perform-sort bodies are limited to one xsl:sequence",
-                                        ));
-                                    }
+                                    // Other content runs as a function of the context item.
+                                    Ok(single) => context_function_call(single.into()),
+                                    Err(many) => context_function_call(many),
                                 }
                             }
                         };

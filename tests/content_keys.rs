@@ -60,3 +60,13 @@ fn an_accumulator_rule_may_be_a_sequence_constructor_using_value() {
         "6"
     );
 }
+
+#[test]
+fn perform_sort_may_have_arbitrary_content() {
+    let got = run(
+        r#"<xsl:variable name="s"><xsl:perform-sort><xsl:sort select="."/><xsl:for-each select="r/i"><xsl:sequence select="string(@k)"/></xsl:for-each></xsl:perform-sort></xsl:variable><xsl:value-of select="$s"/>"#,
+        "",
+        SOURCE,
+    );
+    assert_eq!(got.unwrap(), "a b c");
+}
