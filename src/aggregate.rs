@@ -121,6 +121,26 @@ pub(crate) fn evaluate<'a>(
         }
         return Ok(vec![Item::Number(result)]);
     }
+    if (name == "sum" || name == "avg")
+        && let Item::Temporal(first) = &values[0]
+        && first.kind.is_duration()
+        && values
+            .iter()
+            .all(|v| matches!(v, Item::Temporal(other) if other.kind == first.kind))
+    {
+        // Durations of one kind add up and average like numbers.
+        let mut total = first.clone();
+        for value in values.iter().skip(1) {
+            budget.tick()?;
+            if let Item::Temporal(next) = value {
+                total = total.add(next)?;
+            }
+        }
+        if name == "avg" {
+            total = total.scale(values.len() as f64, true)?;
+        }
+        return Ok(vec![Item::Temporal(total)]);
+    }
     if name == "sum" || name == "avg" {
         return Err(error(
             "FORG0006",

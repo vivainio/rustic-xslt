@@ -134,3 +134,13 @@ fn min_max_retain_uri_type_unless_mixed_with_string_values() {
         assert_eq!(sheet(expr).transform("<r/>").unwrap(), expected, "{expr}");
     }
 }
+
+#[test]
+fn sum_and_avg_work_over_durations() {
+    let sheet = r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:xs="http://www.w3.org/2001/XMLSchema"><xsl:output method="text"/><xsl:template match="/"><xsl:value-of select="sum((xs:dayTimeDuration('P1D'), xs:dayTimeDuration('PT12H'))), avg((xs:yearMonthDuration('P2Y'), xs:yearMonthDuration('P4Y'))), sum((), xs:dayTimeDuration('PT0S'))" separator=" "/></xsl:template></xsl:stylesheet>"#;
+    let out = rust_xslt::Stylesheet::compile(sheet)
+        .unwrap()
+        .transform("<d/>")
+        .unwrap();
+    assert_eq!(out, "P1DT12H P3Y PT0S");
+}
