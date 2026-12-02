@@ -1004,6 +1004,10 @@
     ],
     [
       "arrays",
+      "arrays-303"
+    ],
+    [
+      "arrays",
       "arrays-305"
     ],
     [
@@ -1012,7 +1016,15 @@
     ],
     [
       "arrays",
+      "square-array-001"
+    ],
+    [
+      "arrays",
       "square-array-002"
+    ],
+    [
+      "arrays",
+      "square-array-003"
     ],
     [
       "arrays",
@@ -1076,6 +1088,26 @@
     ],
     [
       "arrays",
+      "square-array-032"
+    ],
+    [
+      "arrays",
+      "square-array-033"
+    ],
+    [
+      "arrays",
+      "square-array-034"
+    ],
+    [
+      "arrays",
+      "square-array-035"
+    ],
+    [
+      "arrays",
+      "square-array-036"
+    ],
+    [
+      "arrays",
       "square-array-040"
     ],
     [
@@ -1092,7 +1124,15 @@
     ],
     [
       "arrays",
+      "square-array-101"
+    ],
+    [
+      "arrays",
       "square-array-102"
+    ],
+    [
+      "arrays",
+      "square-array-103"
     ],
     [
       "arrays",
@@ -1161,6 +1201,14 @@
     [
       "arrays",
       "square-array-134"
+    ],
+    [
+      "arrays",
+      "square-array-135"
+    ],
+    [
+      "arrays",
+      "square-array-136"
     ],
     [
       "arrays",
@@ -8677,6 +8725,10 @@
     [
       "expand-text",
       "cvt-040c"
+    ],
+    [
+      "expand-text",
+      "cvt-041"
     ],
     [
       "expand-text",
