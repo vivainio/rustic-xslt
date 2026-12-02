@@ -923,11 +923,31 @@ fn attrs(n: Node<'_, '_>, allowed: &[&str]) -> Result<(), Diagnostic> {
     }
     Ok(())
 }
+/// The error code for an instruction that has both a select attribute and content.
+fn select_with_content_code(n: Node<'_, '_>) -> &'static str {
+    if n.tag_name().namespace() != Some(XSL) || n.attribute("select").is_none() {
+        return "XTSE0260";
+    }
+    match n.tag_name().name() {
+        "attribute" => "XTSE0840",
+        "processing-instruction" => "XTSE0880",
+        "namespace" => "XTSE0910",
+        "comment" => "XTSE0940",
+        "sort" => "XTSE1015",
+        "break" | "on-completion" => "XTSE3125",
+        "catch" => "XTSE3150",
+        _ => "XTSE0260",
+    }
+}
 fn empty(n: Node<'_, '_>) -> Result<(), Diagnostic> {
     if n.children()
         .any(|c| c.is_element() || c.is_text() && !xml_space(c.text().unwrap_or_default()))
     {
-        return Err(static_error(n, "XTSE0260", "this element must be empty"));
+        return Err(static_error(
+            n,
+            select_with_content_code(n),
+            "this element must be empty",
+        ));
     }
     Ok(())
 }
@@ -944,7 +964,11 @@ fn required_empty(n: Node<'_, '_>) -> Result<(), Diagnostic> {
             || child.is_text()
                 && (preserve_whitespace || !xml_space(child.text().unwrap_or_default()))
         {
-            return Err(static_error(n, "XTSE0260", "instruction must be empty"));
+            return Err(static_error(
+                n,
+                select_with_content_code(n),
+                "instruction must be empty",
+            ));
         }
     }
     Ok(())
@@ -1638,7 +1662,7 @@ fn avt(n: Node<'_, '_>, value: &str) -> Result<Vec<Expr>, Diagnostic> {
             parts.push(self::expression(n, &expression, optional)?);
         } else if c == '}' {
             if chars.next() != Some('}') {
-                return Err(static_error(n, "XTSE0350", "unescaped closing AVT brace"));
+                return Err(static_error(n, "XTSE0370", "unescaped closing AVT brace"));
             }
             text.push('}');
         } else {
@@ -2233,7 +2257,12 @@ fn excluded_uris(n: Node<'_, '_>) -> Result<BTreeSet<String>, Diagnostic> {
                 };
                 let uri = ancestor.lookup_namespace_uri(prefix).ok_or_else(|| {
                     let mut e = error(ancestor, "undeclared exclude-result-prefixes prefix");
-                    e.code = "XTSE0808".into();
+                    e.code = if prefix.is_none() {
+                        "XTSE0809"
+                    } else {
+                        "XTSE0808"
+                    }
+                    .into();
                     e
                 })?;
                 uris.insert(uri.into());
@@ -3485,7 +3514,11 @@ fn body(
                     {
                         return Err(static_error(
                             n,
-                            "XTSE0010",
+                            match other {
+                                "include" => "XTSE0170",
+                                "import" => "XTSE0190",
+                                _ => "XTSE0010",
+                            },
                             format!("xsl:{other} is not allowed in a sequence constructor"),
                         ));
                     }

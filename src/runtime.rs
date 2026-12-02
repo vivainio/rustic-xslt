@@ -2552,7 +2552,11 @@ fn run_tasks_inner<'a>(
                                 crate::qname::resolve(text.trim(), bindings, "XTDE0030")
                                     .ok()
                                     .map(|canonical| {
-                                        if canonical.starts_with("Q{") {
+                                        if let Some(bare) = canonical
+                                            .strip_prefix("Q{http://www.w3.org/2005/xqt-errors}")
+                                        {
+                                            bare.to_owned()
+                                        } else if canonical.starts_with("Q{") {
                                             canonical
                                         } else {
                                             format!("Q{{}}{canonical}")

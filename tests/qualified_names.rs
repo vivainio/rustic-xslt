@@ -285,12 +285,13 @@ fn avt_uri_literals_do_not_treat_quotes_as_string_delimiters() {
 }
 #[test]
 fn malformed_avt_braces_report_standard_errors() {
-    for value in ["{1", "1}", "{$Q{urn:a}v"] {
+    for (value, code) in [
+        ("{1", "XTSE0350"),
+        ("1}", "XTSE0370"),
+        ("{$Q{urn:a}v", "XTSE0350"),
+    ] {
         let body = format!(r##"<xsl:template match="/"><out value="{value}"/></xsl:template>"##);
-        assert_eq!(
-            Stylesheet::compile(&sheet(&body)).unwrap_err().code,
-            "XTSE0350"
-        );
+        assert_eq!(Stylesheet::compile(&sheet(&body)).unwrap_err().code, code);
     }
     // Braces nest inside an expression (maps, inline functions), so this is an XPath error.
     let body = r##"<xsl:template match="/"><out value="{1{2}}"/></xsl:template>"##;
