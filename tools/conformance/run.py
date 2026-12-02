@@ -574,10 +574,19 @@ def run_case(case, base, registry, driver, suite_root=None):
         elif kind == "param":
             request["params"].update(parameters([part], statics=request.setdefault("staticParams", {})))
         elif kind in {"initial-template", "initial-mode"}:
-            check_attrs(part, ["name"])
+            check_attrs(part, ["name", "select"] if kind == "initial-mode" else ["name"])
+            if part.get("select") is not None:
+                request["initialMatchSelection"] = part.get("select")
             request["initialParams"] = parameters(part, allow_tunnel=True)
             request["initialTunnelParams"] = parameters(part, allow_tunnel=True, tunnel=True)
-            request["initialTemplate" if kind == "initial-template" else "initialMode"] = component_name(part)
+            if kind == "initial-template":
+                request["initialTemplate"] = component_name(part)
+            elif part.get("name") == "#default":
+                request.pop("initialMode", None)  # whatever the stylesheet declares as its default
+            elif part.get("name") == "#unnamed":
+                request["initialMode"] = "#unnamed"
+            else:
+                request["initialMode"] = component_name(part)
         elif kind == "output":
             # Flags that describe the expected result; assertions still decide pass or fail.
             check_attrs(part, ["serialize", "well-formed", "tree"])

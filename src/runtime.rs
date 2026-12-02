@@ -1023,7 +1023,8 @@ pub(crate) fn transform_all(
 ) -> Result<AllResults, Diagnostic> {
     let prepared = crate::whitespace::prepare(sheet, source, false)?;
     let source = prepared.as_deref().unwrap_or(source);
-    let absent = source.is_empty() && options.initial_template.is_some();
+    let absent = source.is_empty()
+        && (options.initial_template.is_some() || options.initial_match_selection.is_some());
     let doc = crate::parse(if absent { "<_absent/>" } else { source }, "parse")?;
     let root = Focus {
         item: if absent {
@@ -1052,7 +1053,8 @@ pub(crate) fn transform(
 ) -> Result<String, Diagnostic> {
     let prepared = crate::whitespace::prepare(sheet, source, false)?;
     let source = prepared.as_deref().unwrap_or(source);
-    let absent = source.is_empty() && options.initial_template.is_some();
+    let absent = source.is_empty()
+        && (options.initial_template.is_some() || options.initial_match_selection.is_some());
     let doc = crate::parse(if absent { "<_absent/>" } else { source }, "parse")?;
     let root = Focus {
         item: if absent {
@@ -1465,6 +1467,27 @@ fn execute<'a>(
             initial_parameters,
             0,
             initial_mode,
+            None,
+        )]
+    } else if let Some(selection) = &options.initial_match_selection {
+        // Apply templates to the items the expression selects, not to the source document.
+        let expression = xpath::parse(selection, std::collections::BTreeMap::new())?;
+        let selected = xpath::eval(&expression, &root, &globals, budget, 0, sheet.backwards)?;
+        let frame = Frame {
+            focus: root.clone(),
+            env: globals.clone(),
+            depth: 0,
+            mode: String::new(),
+            tunnel: Rc::new(Variables::new()),
+            rule: None,
+        };
+        vec![Task::ApplyArguments(
+            focus_sequence(selected),
+            initial_mode,
+            &[],
+            0,
+            initial_parameters,
+            frame,
             None,
         )]
     } else {

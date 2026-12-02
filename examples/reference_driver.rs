@@ -225,6 +225,10 @@ fn run(req: Value) -> Value {
             .get("initialMode")
             .and_then(Value::as_str)
             .map(str::to_owned),
+        initial_match_selection: req
+            .get("initialMatchSelection")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
         source_uri: req
             .get("sourceURI")
             .and_then(Value::as_str)

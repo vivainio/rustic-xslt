@@ -160,6 +160,10 @@ pub struct TransformOptions {
     pub initial_tunnel_parameters: std::collections::BTreeMap<String, ParameterValue>,
     pub initial_template: Option<String>,
     pub initial_mode: Option<String>,
+    /// An XPath expression, evaluated with the source document as the context item, whose result
+    /// the initial mode's template rules are applied to instead of the source document itself.
+    /// It cannot use namespace prefixes and is ignored when an initial template is named.
+    pub initial_match_selection: Option<String>,
     /// Absolute URI identifying the principal source document, when known.
     pub source_uri: Option<String>,
     pub limits: Limits,
