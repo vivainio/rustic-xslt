@@ -6684,6 +6684,10 @@
     ],
     [
       "error",
+      "error-0530a"
+    ],
+    [
+      "error",
       "error-0540a"
     ],
     [
@@ -7044,7 +7048,23 @@
     ],
     [
       "error",
+      "error-0905c"
+    ],
+    [
+      "error",
+      "error-0920a"
+    ],
+    [
+      "error",
       "error-0920b"
+    ],
+    [
+      "error",
+      "error-0925a"
+    ],
+    [
+      "error",
+      "error-0925b"
     ],
     [
       "error",
@@ -13760,7 +13780,15 @@
     ],
     [
       "namespace",
+      "namespace-2622"
+    ],
+    [
+      "namespace",
       "namespace-2623"
+    ],
+    [
+      "namespace",
+      "namespace-2624"
     ],
     [
       "namespace",
