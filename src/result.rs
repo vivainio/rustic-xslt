@@ -274,6 +274,8 @@ pub(crate) struct Serialization {
     pub indent: bool,
     pub include_content_type: bool,
     pub media_type: Option<String>,
+    /// `item-separator`: written between top-level result items.
+    pub item_separator: Option<String>,
     pub escape_uri_attributes: bool,
     pub undeclare_prefixes: bool,
     pub doctype: Option<Doctype>,
@@ -314,6 +316,9 @@ pub(crate) struct Output {
     unescaped: bool,
     simple: Option<Simple>,
     adjacent_atomic: bool,
+    /// `item-separator`: written between top-level items.
+    item_separator: Option<String>,
+    item_started: bool,
     markup: Markup,
     escape_uri_attributes: bool,
     doctype: Option<Doctype>,
@@ -325,6 +330,23 @@ pub(crate) struct Output {
     char_map: std::sync::Arc<BTreeMap<char, String>>,
 }
 impl Output {
+    pub fn with_item_separator(mut self, separator: Option<String>) -> Self {
+        self.item_separator = separator;
+        self
+    }
+    /// A new top-level item starts: write the item separator after the first one.
+    fn item_boundary(&mut self) -> Result<(), Diagnostic> {
+        if self.stack.is_empty()
+            && self.simple.is_none()
+            && let Some(separator) = self.item_separator.clone()
+        {
+            if self.item_started {
+                self.push(&separator)?;
+            }
+            self.item_started = true;
+        }
+        Ok(())
+    }
     pub fn with_parent_head(mut self, head: bool) -> Self {
         self.parent_head = head;
         self
@@ -410,6 +432,8 @@ impl Output {
             unescaped: false,
             simple: None,
             adjacent_atomic: false,
+            item_separator: None,
+            item_started: false,
             markup: Markup::Xml,
             escape_uri_attributes: true,
             doctype: None,
@@ -473,6 +497,14 @@ impl Output {
     pub fn atomic(&mut self, value: &str) -> Result<(), Diagnostic> {
         if self.simple.is_some() && self.stack.is_empty() {
             return self.simple_part(value, false);
+        }
+        if self.item_separator.is_some() && self.stack.is_empty() {
+            self.item_boundary()?;
+            let separator = self.item_separator.take();
+            let result = self.text(value);
+            self.item_separator = separator;
+            self.adjacent_atomic = false;
+            return result;
         }
         if self.adjacent_atomic {
             self.text(" ")?;
@@ -740,6 +772,7 @@ impl Output {
     }
     pub fn start(&mut self, mut element: Element) -> Result<(), Diagnostic> {
         self.flush_start()?;
+        self.item_boundary()?;
         self.adjacent_atomic = false;
         if self.stack.is_empty()
             && !self.text
@@ -954,6 +987,7 @@ impl Output {
         }
         self.adjacent_atomic = false;
         self.flush_start()?;
+        self.item_boundary()?;
         if self.simple.is_some() {
             if self.stack.is_empty() {
                 return self.simple_part(s, true);
@@ -1014,6 +1048,7 @@ impl Output {
             return self.simple_part(s, false);
         }
         self.flush_start()?;
+        self.item_boundary()?;
         if !self.text {
             self.push("<!--")?;
             self.push(s)?;
@@ -1027,6 +1062,7 @@ impl Output {
             return self.simple_part(s, false);
         }
         self.flush_start()?;
+        self.item_boundary()?;
         if !self.text {
             if self.markup == Markup::Html && s.contains('>') {
                 return Err(Diagnostic::new(

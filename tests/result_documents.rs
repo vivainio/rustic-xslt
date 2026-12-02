@@ -317,3 +317,27 @@ fn result_document_accepts_suppress_indentation_and_validates_html_version() {
     let error = rust_xslt::Stylesheet::compile(&sheet(r#"html-version="five""#)).unwrap_err();
     assert_eq!(error.code, "XTSE0020");
 }
+
+#[test]
+fn item_separator_separates_top_level_items_of_a_result_document() {
+    let sheet = |separator: &str| {
+        format!(
+            r##"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output name="f" item-separator="|"/><xsl:template match="/"><xsl:result-document href="o.xml" {separator} omit-xml-declaration="yes" build-tree="no"><xsl:comment>a</xsl:comment><xsl:sequence select="1 to 3"/><e/></xsl:result-document></xsl:template></xsl:stylesheet>"##
+        )
+    };
+    let run = |separator: &str| {
+        rust_xslt::Stylesheet::compile(&sheet(separator))
+            .unwrap()
+            .transform_with_documents("<d/>", &Default::default())
+            .unwrap()
+            .documents[0]
+            .content
+            .clone()
+    };
+    assert_eq!(run(r#"item-separator="~""#), "<!--a-->~1~2~3~<e></e>");
+    assert_eq!(
+        run(r##"format="f" item-separator="#absent""##),
+        "<!--a-->1 2 3<e></e>"
+    );
+    assert_eq!(run(r#"format="f""#), "<!--a-->|1|2|3|<e></e>");
+}

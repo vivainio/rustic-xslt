@@ -1463,6 +1463,7 @@ fn execute<'a>(
             encoding: sheet.encoding,
         })
         .with_cdata(sheet.cdata_elements.clone())
+        .with_item_separator(sheet.item_separator.clone())
         .with_char_map(sheet.char_map.clone());
     let initial_mode = options
         .initial_mode
@@ -3153,6 +3154,13 @@ fn run_tasks_inner<'a>(
                             .or(settings.media_type.clone())
                             .unwrap_or_else(|| "text/html".into());
                         crate::result::validate_media_type(&media)?;
+                        let item_separator = match &spec.item_separator {
+                            Some(value) => {
+                                Some(parts(value, &focus, &env, budget, sheet.backwards)?)
+                                    .filter(|value| value != "#absent")
+                            }
+                            None => settings.item_separator.clone(),
+                        };
                         let nested = Output::new(limits.max_output_bytes, text_method)
                             .with_serialization(markup, doctype)
                             .with_metadata(crate::result::Metadata {
@@ -3171,6 +3179,7 @@ fn run_tasks_inner<'a>(
                                     .chain(extra_cdata.iter().cloned())
                                     .collect(),
                             ))
+                            .with_item_separator(item_separator)
                             .with_char_map(std::sync::Arc::new(character_map));
                         let inner = Frame {
                             focus,

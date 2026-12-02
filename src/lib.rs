@@ -209,6 +209,7 @@ pub struct Stylesheet {
     undeclare_prefixes: bool,
     include_content_type: bool,
     media_type: Option<String>,
+    item_separator: Option<String>,
     encoding: result::Encoding,
     unsupported_encoding: Option<String>,
     normalization: result::Normalization,

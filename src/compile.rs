@@ -120,6 +120,7 @@ pub(crate) struct ResultDocumentSpec {
     pub doctype_system: Option<Vec<Expr>>,
     /// Elements (expanded names) that `indent` leaves untouched.
     pub suppress_indentation: Vec<String>,
+    pub item_separator: Option<Vec<Expr>>,
     pub body: Vec<Instruction>,
 }
 pub(crate) const ERROR_NAMESPACE: &str = "http://www.w3.org/2005/xqt-errors";
@@ -2849,6 +2850,8 @@ fn body(
                                 "html-version",
                                 "allow-duplicate-names",
                                 "suppress-indentation",
+                                "item-separator",
+                                "build-tree",
                                 "validation",
                                 "type",
                             ],
@@ -2946,6 +2949,10 @@ fn body(
                                 .transpose()?,
                             doctype_system: n
                                 .attribute("doctype-system")
+                                .map(|value| avt(n, value))
+                                .transpose()?,
+                            item_separator: n
+                                .attribute("item-separator")
                                 .map(|value| avt(n, value))
                                 .transpose()?,
                             suppress_indentation: n
@@ -3882,6 +3889,9 @@ fn apply_output_properties(
     sheet.undeclare_prefixes = get("undeclare-prefixes") == Some("yes");
     sheet.include_content_type = get("include-content-type") != Some("no");
     sheet.media_type = get("media-type").map(str::to_owned);
+    sheet.item_separator = get("item-separator")
+        .filter(|value| *value != "#absent")
+        .map(str::to_owned);
     sheet.byte_order_mark = get("byte-order-mark") == Some("yes");
     sheet.omit_specified = properties.contains_key("omit-xml-declaration");
     sheet.omit_declaration =
@@ -4786,6 +4796,8 @@ fn declarations(
                         "standalone",
                         "cdata-section-elements",
                         "suppress-indentation",
+                        "item-separator",
+                        "build-tree",
                         "use-character-maps",
                     ],
                 )?;
@@ -6643,6 +6655,7 @@ fn compile_inner(source: &str, resolver: Option<Resolver<'_>>) -> Result<Stylesh
         undeclare_prefixes: false,
         include_content_type: true,
         media_type: None,
+        item_separator: None,
         encoding: Default::default(),
         unsupported_encoding: None,
         normalization: Default::default(),
@@ -6794,6 +6807,7 @@ fn compile_inner(source: &str, resolver: Option<Resolver<'_>>) -> Result<Stylesh
     sheet.standalone = primary.standalone;
     sheet.byte_order_mark = primary.byte_order_mark;
     sheet.indent = primary.indent;
+    sheet.item_separator = primary.item_separator.clone();
     sheet.doctype = primary.doctype.clone();
     sheet.cdata_elements = primary.cdata_elements.clone();
     sheet.suppress_indentation = primary.suppress_indentation.clone();
