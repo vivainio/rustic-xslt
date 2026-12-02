@@ -9532,6 +9532,22 @@
     ],
     [
       "function",
+      "function-1027"
+    ],
+    [
+      "function",
+      "function-1028"
+    ],
+    [
+      "function",
+      "function-1029"
+    ],
+    [
+      "function",
+      "function-1030"
+    ],
+    [
+      "function",
       "function-1032"
     ],
     [
@@ -15828,6 +15844,10 @@
     ],
     [
       "package",
+      "package-007"
+    ],
+    [
+      "package",
       "package-008"
     ],
     [
@@ -15932,6 +15952,22 @@
     ],
     [
       "package-version",
+      "package-version-006"
+    ],
+    [
+      "package-version",
+      "package-version-007"
+    ],
+    [
+      "package-version",
+      "package-version-009"
+    ],
+    [
+      "package-version",
+      "package-version-010"
+    ],
+    [
+      "package-version",
       "package-version-012"
     ],
     [
@@ -15997,6 +16033,18 @@
     [
       "package-version",
       "package-version-907"
+    ],
+    [
+      "package-version",
+      "package-version-908"
+    ],
+    [
+      "package-version",
+      "package-version-909"
+    ],
+    [
+      "package-version",
+      "package-version-910"
     ],
     [
       "param",
@@ -24857,6 +24905,14 @@
     [
       "use-package",
       "use-package-201"
+    ],
+    [
+      "use-package",
+      "use-package-206a"
+    ],
+    [
+      "use-package",
+      "use-package-206c"
     ],
     [
       "use-package",
