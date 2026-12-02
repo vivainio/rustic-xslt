@@ -33,6 +33,27 @@ fn base_attribute(base: Option<String>) -> String {
     })
 }
 impl<'a> Trees<'a> {
+    /// Trees backed by leaked arenas, for static (compile-time) evaluation where no
+    /// transformation arenas exist. Each call leaks a small, bounded amount of memory.
+    pub fn leaked(max: usize) -> Trees<'a> {
+        let sources: &'a Arena<String> = Box::leak(Box::new(Arena::new()));
+        let documents: &'a Arena<roxmltree::Document<'a>> = Box::leak(Box::new(Arena::new()));
+        Trees::new(sources, documents, max)
+    }
+    /// Parse a document without applying stylesheet whitespace rules.
+    pub fn load_unprepared(&self, xml: String) -> Result<Value<'a>, Diagnostic> {
+        if xml.len() > self.max.saturating_sub(self.used.get()) {
+            return Err(Diagnostic::new(
+                "XPDY0130",
+                "temporary-tree source-byte limit exceeded",
+                "run",
+            ));
+        }
+        self.used.set(self.used.get() + xml.len());
+        let text: &'a str = self.sources.alloc(xml).as_str();
+        let doc: &'a roxmltree::Document<'a> = self.documents.alloc(crate::parse(text, "run")?);
+        Ok(vec![Item::Node(XNode::tree(doc.root()))])
+    }
     pub fn load_document(
         &self,
         xml: String,

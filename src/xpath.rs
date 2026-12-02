@@ -3749,11 +3749,11 @@ fn call_named<'a>(
         };
         let xml = crate::json::to_xml(&text, &options)?;
         budget.charge(xml.len())?;
-        let runtime = vars
-            .runtime
-            .clone()
-            .ok_or_else(|| err("FOJS0001", "json-to-xml requires a transformation context"))?;
-        runtime.trees.construct(xml, None, "XPTY0004")?
+        match vars.runtime.clone() {
+            Some(runtime) => runtime.trees.construct(xml, None, "XPTY0004")?,
+            // Static evaluation has no transformation arenas.
+            None => crate::trees::Trees::leaked(1 << 24).construct(xml, None, "XPTY0004")?,
+        }
     } else if name == "transform" {
         let runtime = vars
             .runtime
@@ -3773,21 +3773,18 @@ fn call_named<'a>(
             _ => crate::string_functions::string(&args[0], false, backwards)?,
         };
         budget.charge(text.len())?;
-        let runtime = vars
-            .runtime
-            .clone()
-            .ok_or_else(|| err("FODC0006", "parse-xml requires a transformation context"))?;
+        let parsed = match vars.runtime.clone() {
+            Some(runtime) => runtime.trees.load_document(text, None, runtime.sheet),
+            None => crate::trees::Trees::leaked(1 << 24).load_unprepared(text),
+        };
         // The XML parser rejects a DTD and malformed input alike; both are invalid content.
-        runtime
-            .trees
-            .load_document(text, None, runtime.sheet)
-            .map_err(|error| {
-                if error.code == "XPDY0130" {
-                    error
-                } else {
-                    err("FODC0006", "the string is not well-formed XML")
-                }
-            })?
+        parsed.map_err(|error| {
+            if error.code == "XPDY0130" {
+                error
+            } else {
+                err("FODC0006", "the string is not well-formed XML")
+            }
+        })?
     } else if matches!(name, "copy-of" | "snapshot") {
         let items = match args.into_iter().next() {
             Some(items) => items,

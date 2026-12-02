@@ -418,3 +418,16 @@ fn use_when_on_xslt_elements_must_be_unprefixed() {
     let excluded = sheet(r#"xsl:use-when="true()" use-when="false()""#);
     assert!(Stylesheet::compile(&excluded).is_ok());
 }
+
+#[test]
+fn static_variables_can_hold_parsed_xml_and_json_trees() {
+    let sheet = r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output method="text"/>
+        <xsl:variable name="x" static="yes" select="parse-xml('&lt;d>&lt;e/>&lt;e/>&lt;/d>')"/>
+        <xsl:variable name="j" static="yes" select="json-to-xml('[1,2,3]')"/>
+        <xsl:template match="/"><xsl:value-of select="count($x//e), count($j//*[local-name() = 'number'])" separator=" "/></xsl:template></xsl:stylesheet>"#;
+    let out = Stylesheet::compile(sheet)
+        .unwrap()
+        .transform("<d/>")
+        .unwrap();
+    assert_eq!(out, "2 3");
+}
