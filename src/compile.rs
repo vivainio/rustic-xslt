@@ -3734,10 +3734,15 @@ fn imports_of(
             if let Some(range) = n.attribute("package-version")
                 && !valid_package_version(range.trim(), true)
             {
-                // A range nothing can satisfy matches no package.
+                // A malformed range is a syntax error; a quoted one is taken for a name that no
+                // package carries.
                 return Err(static_error(
                     n,
-                    "XTSE3000",
+                    if range.contains(['\'', '"']) {
+                        "XTSE3000"
+                    } else {
+                        "XTSE0020"
+                    },
                     format!("invalid package-version range: {range}"),
                 ));
             }
@@ -5280,6 +5285,15 @@ fn template_context_item(
 /// Is this a valid `package-version`: digits separated by dots, optionally followed by `-` and an
 /// NCName? A `use-package` version range may also use `*` for a component and end in `+`.
 fn valid_package_version(version: &str, range: bool) -> bool {
+    if range && version.contains(',') {
+        return version
+            .split(',')
+            .all(|item| valid_package_version(item.trim(), true));
+    }
+    if range && let Some((low, high)) = version.split_once(" to ") {
+        return valid_package_version(low.trim(), false)
+            && valid_package_version(high.trim(), false);
+    }
     if range && version == "*" {
         return true;
     }

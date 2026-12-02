@@ -62,6 +62,15 @@ fn version_parts(version: &str) -> Vec<u64> {
 }
 /// Does `version` satisfy a package-version spec: `*`, `1.*`, `1.2.3` or `1.2+`?
 fn version_matches(spec: &str, version: &str) -> bool {
+    // A range is a comma-separated list; `A to B` is an inclusive interval.
+    if spec.contains(',') {
+        return spec.split(',').any(|item| version_matches(item, version));
+    }
+    if let Some((low, high)) = spec.split_once(" to ") {
+        let actual = version_parts(version);
+        return compare_versions(&actual, &version_parts(low.trim())).is_ge()
+            && compare_versions(&actual, &version_parts(high.trim())).is_le();
+    }
     let spec = spec.trim();
     if spec == "*" {
         return true;

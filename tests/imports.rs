@@ -569,3 +569,37 @@ fn use_package_is_not_allowed_in_an_imported_module() {
     // An included module is part of the including one, so it may use packages.
     assert_ne!(compile("include"), Some("XTSE3008".into()));
 }
+
+#[test]
+fn package_version_ranges_accept_lists_and_intervals() {
+    let code = |spec: &str| {
+        Stylesheet::compile_with_resolver(
+            &format!(
+                r#"<xsl:package name="urn:main" version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:use-package name="urn:base" package-version="{spec}"/></xsl:package>"#
+            ),
+            &package_module,
+        )
+        .err()
+        .map(|e| e.code)
+    };
+    // Valid syntax is never XTSE0020; broken syntax always is.
+    for fine in [
+        "1.0.0, 2.0",
+        "1.5 to 2.5",
+        "2.0.0-a to 2.0.0-gamma",
+        "1.5+",
+        "*",
+    ] {
+        assert_ne!(code(fine), Some("XTSE0020".into()), "{fine}");
+    }
+    for broken in [
+        "TotallyInvalid",
+        "-3.6",
+        "-alpha",
+        "2.0.0-alpha:beta",
+        "to 1.5",
+        "1,,2",
+    ] {
+        assert_eq!(code(broken), Some("XTSE0020".into()), "{broken}");
+    }
+}
