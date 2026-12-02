@@ -548,3 +548,24 @@ fn an_import_may_follow_use_package_declarations() {
     // late.xsl is not available to lib_module, but the error is a missing module, not misplacement.
     assert_ne!(ok, Err("XTSE0200".into()));
 }
+
+#[test]
+fn use_package_is_not_allowed_in_an_imported_module() {
+    let resolver = |name: &str| -> Result<String, Diagnostic> {
+        match name {
+            "lib.xsl" => Ok(r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:use-package name="urn:lib"/></xsl:stylesheet>"#.into()),
+            other => lib_module(other),
+        }
+    };
+    let compile = |relation: &str| {
+        Stylesheet::compile_with_resolver(
+            &format!(r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:{relation} href="lib.xsl"/></xsl:stylesheet>"#),
+            &resolver,
+        )
+        .err()
+        .map(|e| e.code)
+    };
+    assert_eq!(compile("import"), Some("XTSE3008".into()));
+    // An included module is part of the including one, so it may use packages.
+    assert_ne!(compile("include"), Some("XTSE3008".into()));
+}

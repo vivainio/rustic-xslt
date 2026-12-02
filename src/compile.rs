@@ -3927,6 +3927,18 @@ fn declarations(
         record_declared(n, overriding)?;
         match n.tag_name().name() {
             "global-context-item" => global_context_item(n, sheet)?,
+            "use-package"
+                if depth > 0
+                    && inherited.is_none()
+                    && !(root.tag_name().namespace() == Some(XSL)
+                        && root.tag_name().name() == "package") =>
+            {
+                return Err(static_error(
+                    n,
+                    "XTSE3008",
+                    "xsl:use-package is not allowed in an imported module",
+                ));
+            }
             "use-package" => {
                 // The package itself was loaded with the imports; its overrides are declarations
                 // of this module, so they outrank the package's own components.
