@@ -328,6 +328,11 @@ def dependencies(node):
         elif kind == "unicode-version":
             # Run these cases and report the real outcome; no version is excluded.
             pass
+        elif kind == "combinations_for_numbering":
+            # Processor-defined numbering sequences (circled, parenthesized and similar digits)
+            # that this engine does not implement: the test applies only to processors that do.
+            if positive:
+                raise ProfileExcluded(f"requires numbering combination {value}")
         elif kind == "feature" and value in {"backwards_compatibility", "namespace_axis", "serialization", "XPath_3.1", "dynamic_evaluation", "higher_order_functions"}:
             if not positive:
                 raise ProfileExcluded(f"requires processor without {value}")
