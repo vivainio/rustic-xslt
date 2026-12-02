@@ -131,3 +131,16 @@ fn merge_functions_are_rejected_in_patterns_and_outside_the_action() {
         "XTDE3510"
     );
 }
+
+#[test]
+fn merge_source_names_must_be_unique() {
+    let source = |name: &str| {
+        format!(
+            r#"<xsl:merge-source name="{name}" select="1"><xsl:merge-key select="."/></xsl:merge-source>"#
+        )
+    };
+    assert_eq!(
+        merge_code(&format!("{}{}", source("a"), source("a")), ""),
+        "XTSE3190"
+    );
+}

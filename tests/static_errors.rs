@@ -394,3 +394,9 @@ fn misplaced_xslt_elements_and_top_level_content_have_specific_codes() {
         );
     }
 }
+
+#[test]
+fn an_executed_package_cannot_reference_abstract_templates() {
+    let package = r#"<xsl:package name="urn:p" package-version="1.0" version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:template name="main"><xsl:call-template name="t"/></xsl:template><xsl:template name="t" visibility="abstract"/></xsl:package>"#;
+    assert_eq!(Stylesheet::compile(package).unwrap_err().code, "XTSE3080");
+}

@@ -1977,6 +1977,17 @@ fn compile_merge(n: Node<'_, '_>, depth: usize) -> Result<Instruction, Diagnosti
             ));
         }
         key_count = Some(keys.len());
+        if let Some(name) = source.attribute("name")
+            && sources[..index]
+                .iter()
+                .any(|earlier| earlier.attribute("name").map(str::trim) == Some(name.trim()))
+        {
+            return Err(static_error(
+                *source,
+                "XTSE3190",
+                "xsl:merge-source names must be unique",
+            ));
+        }
         let name = match source.attribute("name") {
             Some(name) => string(name),
             None => Expr::Sequence(vec![]),
@@ -5370,6 +5381,7 @@ fn declarations(
         }
     }
     if inherited.is_none() && root.tag_name().name() == "package" {
+        check_abstract_references(root)?;
         check_package_collisions(root)?;
         validate_exposes(root)?;
     }
@@ -6317,6 +6329,38 @@ fn check_package_collisions(root: Node<'_, '_>) -> Result<(), Diagnostic> {
 }
 /// `xsl:override` may contain only overriding templates, functions, variables, parameters and
 /// attribute sets; modes, keys, accumulators and the like cannot be overridden.
+/// A package that is executed (not used as a library) cannot reference abstract components.
+fn check_abstract_references(root: Node<'_, '_>) -> Result<(), Diagnostic> {
+    if IN_USED_PACKAGE.with(std::cell::Cell::get) > 0 {
+        return Ok(());
+    }
+    let is_xsl = |n: Node<'_, '_>, name: &str| {
+        n.is_element() && n.tag_name().namespace() == Some(XSL) && n.tag_name().name() == name
+    };
+    let abstract_templates: Vec<&str> = root
+        .children()
+        .filter(|c| {
+            is_xsl(*c, "template") && c.attribute("visibility").map(str::trim) == Some("abstract")
+        })
+        .filter_map(|c| c.attribute("name").map(str::trim))
+        .collect();
+    if abstract_templates.is_empty() {
+        return Ok(());
+    }
+    for call in root.descendants().filter(|d| is_xsl(*d, "call-template")) {
+        if call
+            .attribute("name")
+            .is_some_and(|name| abstract_templates.contains(&name.trim()))
+        {
+            return Err(static_error(
+                call,
+                "XTSE3080",
+                "a top-level package cannot reference an abstract component",
+            ));
+        }
+    }
+    Ok(())
+}
 fn check_override_content(over: Node<'_, '_>) -> Result<(), Diagnostic> {
     for c in over.children() {
         if c.is_text() && !xml_space(c.text().unwrap_or_default()) {
@@ -6339,6 +6383,19 @@ fn check_override_content(over: Node<'_, '_>) -> Result<(), Diagnostic> {
                 c,
                 "XTSE0010",
                 "xsl:override may contain only xsl:template, xsl:function, xsl:variable, xsl:param and xsl:attribute-set",
+            ));
+        }
+        if c.tag_name().name() == "template"
+            && c.descendants().any(|d| {
+                d.is_element()
+                    && d.tag_name().namespace() == Some(XSL)
+                    && d.tag_name().name() == "apply-imports"
+            })
+        {
+            return Err(static_error(
+                c,
+                "XTSE3460",
+                "xsl:apply-imports is not allowed in an overriding template (use xsl:next-match)",
             ));
         }
         if c.tag_name().name() == "template" && c.attribute("match").is_some() {

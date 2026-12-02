@@ -275,8 +275,12 @@ fn abstract_components_fail_only_when_used() {
         r#"{declarations}<xsl:template name="main" visibility="public">ok</xsl:template>"#
     ));
     assert!(quiet.is_ok(), "{quiet:?}");
+    // A symbolic reference to an abstract template is a static error in an executed package.
+    let called = format!(
+        r#"{declarations}<xsl:template name="main" visibility="public"><xsl:call-template name="t"/></xsl:template>"#
+    );
+    assert_eq!(run_with_initial(&called).unwrap_err().code, "XTSE3080");
     for use_it in [
-        r#"<xsl:call-template name="t"/>"#,
         r#"<xsl:value-of select="f:f(1)" xmlns:f="urn:f"/>"#,
         r#"<xsl:value-of select="$v"/>"#,
         r#"<xsl:value-of select="$dependent"/>"#,
