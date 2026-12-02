@@ -427,6 +427,10 @@ type KeyIndex = std::rc::Rc<Vec<KeyEntry>>;
 pub(crate) type KeyTable = std::sync::Arc<BTreeMap<String, Vec<KeyDefinition>>>;
 pub(crate) type FunctionTable = std::sync::Arc<BTreeMap<(String, usize), UserFunction>>;
 pub(crate) struct Budget {
+    /// Nested runs currently building a temporary tree or value.
+    pub temporary_output: usize,
+    /// Set by an instruction whose next collected run is not a temporary tree (xsl:try).
+    pub transparent_run: bool,
     pub functions: FunctionTable,
     pub keys: KeyTable,
     pub xpath_only: bool,
@@ -465,6 +469,8 @@ impl Budget {
             result_destinations: Default::default(),
             principal_output: String::new(),
             principal_output_claimed: false,
+            temporary_output: 0,
+            transparent_run: false,
             messages: vec![],
             resolver: None,
             remaining: limits.max_steps,

@@ -277,3 +277,25 @@ fn media_type_parameters_do_not_strip_unicode_whitespace() {
     );
     assert_eq!(run(&body).unwrap_err().code, "SEPM0016");
 }
+
+#[test]
+fn result_document_in_a_temporary_tree_is_an_error() {
+    let sheet = |inner: &str| {
+        Stylesheet::compile(&format!(
+            r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:template match="/">{inner}</xsl:template></xsl:stylesheet>"#
+        ))
+        .unwrap()
+        .transform("<r/>")
+    };
+    assert_eq!(
+        sheet(r#"<out><xsl:variable name="t"><xsl:result-document href="o.xml"><a/></xsl:result-document></xsl:variable><xsl:copy-of select="$t"/></out>"#)
+            .unwrap_err()
+            .code,
+        "XTDE1480"
+    );
+    // Inside xsl:try the output state is still the final one.
+    assert!(
+        sheet(r#"<xsl:try><xsl:result-document href="o.xml"><a/></xsl:result-document><xsl:catch/></xsl:try>"#)
+            .is_ok()
+    );
+}

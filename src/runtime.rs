@@ -1693,6 +1693,26 @@ fn run_tasks<'a>(
 fn run_tasks_with_conditionals<'a>(
     run: &Run<'a, '_>,
     budget: &mut Budget,
+    tasks: Vec<Task<'a>>,
+    output: Output,
+    raw_result: Option<&mut Value<'a>>,
+    markers: Option<&mut Vec<ConditionalMarker<'a>>>,
+) -> Result<String, Diagnostic> {
+    // A run that collects its result as a value builds a temporary tree.
+    // (An xsl:try body is collected the same way but is not a temporary tree.)
+    let temporary = raw_result.is_some() && !std::mem::take(&mut budget.transparent_run);
+    if temporary {
+        budget.temporary_output += 1;
+    }
+    let result = run_tasks_inner(run, budget, tasks, output, raw_result, markers);
+    if temporary {
+        budget.temporary_output -= 1;
+    }
+    result
+}
+fn run_tasks_inner<'a>(
+    run: &Run<'a, '_>,
+    budget: &mut Budget,
     mut tasks: Vec<Task<'a>>,
     mut output: Output,
     raw_result: Option<&mut Value<'a>>,
@@ -2794,6 +2814,13 @@ fn run_tasks_with_conditionals<'a>(
                         if TRY_DEPTH.with(|d| d.get()) >= 32 {
                             return Err(limit());
                         }
+                        if budget.temporary_output > 0 || output.is_temporary() {
+                            return Err(Diagnostic::new(
+                                "XTDE1480",
+                                "xsl:result-document was evaluated while building a temporary tree",
+                                "run",
+                            ));
+                        }
                         let href = parts(&spec.href, &focus, &env, budget, sheet.backwards)?;
                         let mut extra_cdata = Vec::new();
                         if let Some((value, bindings)) = &spec.cdata {
@@ -3138,6 +3165,7 @@ fn run_tasks_with_conditionals<'a>(
                         };
                         TRY_DEPTH.with(|d| d.set(d.get() + 1));
                         let mut items = Vec::new();
+                        budget.transparent_run = true;
                         let mut markers = Vec::new();
                         let result = run_tasks_with_conditionals(
                             run,
@@ -3197,6 +3225,7 @@ fn run_tasks_with_conditionals<'a>(
                             rule,
                         };
                         TRY_DEPTH.with(|d| d.set(d.get() + 1));
+                        budget.transparent_run = true;
                         let mut items = Vec::new();
                         let result = run_tasks(
                             run,
@@ -3249,6 +3278,7 @@ fn run_tasks_with_conditionals<'a>(
                         };
                         let mut items = Vec::new();
                         TRY_DEPTH.with(|d| d.set(d.get() + 1));
+                        budget.transparent_run = true;
                         let result = run_tasks(
                             run,
                             budget,

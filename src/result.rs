@@ -304,6 +304,8 @@ pub(crate) struct Output {
     pub text: bool,
     stack: Vec<Open>,
     document: bool,
+    /// Built for a temporary tree (variable content and the like) rather than a result.
+    temporary: bool,
     simple: Option<Simple>,
     adjacent_atomic: bool,
     markup: Markup,
@@ -398,6 +400,7 @@ impl Output {
             text,
             stack: vec![],
             document: false,
+            temporary: false,
             simple: None,
             adjacent_atomic: false,
             markup: Markup::Xml,
@@ -474,7 +477,11 @@ impl Output {
     pub fn document(max: usize) -> Self {
         let mut value = Self::new(max, false);
         value.document = true;
+        value.temporary = true;
         value
+    }
+    pub fn is_temporary(&self) -> bool {
+        self.temporary
     }
     pub fn document_content(&self) -> bool {
         self.document && self.stack.is_empty()
