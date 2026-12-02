@@ -161,3 +161,20 @@ fn decimal_format_conflicts_matter_only_at_the_highest_precedence() {
     // Identical declarations at one precedence are fine.
     assert_eq!(compile_error(&format(&format("").to_string())), "");
 }
+
+#[test]
+fn import_need_not_come_first_from_xslt_3() {
+    let sheet = |version: &str| {
+        Stylesheet::compile_with_resolver(
+            &format!(
+                r#"<xsl:stylesheet version="{version}" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:variable name="v" select="1"/><xsl:import href="m.xsl"/></xsl:stylesheet>"#
+            ),
+            &|_: &str| Ok(r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"/>"#.to_owned()),
+        )
+        .err()
+        .map(|e| e.code)
+        .unwrap_or_default()
+    };
+    assert_eq!(sheet("2.0"), "XTSE0200");
+    assert_eq!(sheet("3.0"), "");
+}

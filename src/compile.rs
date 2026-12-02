@@ -3793,7 +3793,8 @@ fn declarations(
             continue;
         }
         if n.tag_name().name() == "import" {
-            if other_seen {
+            // XSLT 3.0 lifted the rule that imports come first.
+            if other_seen && xslt_version(n) < 3 {
                 return Err(static_error(
                     n,
                     "XTSE0200",
