@@ -2864,6 +2864,18 @@
     ],
     [
       "backwards",
+      "backwards-006"
+    ],
+    [
+      "backwards",
+      "backwards-007"
+    ],
+    [
+      "backwards",
+      "backwards-008"
+    ],
+    [
+      "backwards",
       "backwards-009"
     ],
     [
@@ -2965,6 +2977,10 @@
     [
       "backwards",
       "backwards-044"
+    ],
+    [
+      "backwards",
+      "backwards-045"
     ],
     [
       "backwards",
@@ -24936,6 +24952,10 @@
     ],
     [
       "sequence",
+      "sequence-0119"
+    ],
+    [
+      "sequence",
       "sequence-0120"
     ],
     [
@@ -27948,6 +27968,10 @@
     ],
     [
       "version",
+      "version-014"
+    ],
+    [
+      "version",
       "version-015"
     ],
     [
@@ -28648,7 +28672,63 @@
     ],
     [
       "xpath-compat",
+      "xpath-compat-0101"
+    ],
+    [
+      "xpath-compat",
+      "xpath-compat-0103"
+    ],
+    [
+      "xpath-compat",
+      "xpath-compat-0104"
+    ],
+    [
+      "xpath-compat",
+      "xpath-compat-0105"
+    ],
+    [
+      "xpath-compat",
+      "xpath-compat-0106"
+    ],
+    [
+      "xpath-compat",
+      "xpath-compat-0107"
+    ],
+    [
+      "xpath-compat",
+      "xpath-compat-0108"
+    ],
+    [
+      "xpath-compat",
       "xpath-compat-0109"
+    ],
+    [
+      "xpath-compat",
+      "xpath-compat-0201"
+    ],
+    [
+      "xpath-compat",
+      "xpath-compat-0202"
+    ],
+    [
+      "xpath-compat",
+      "xpath-compat-0301"
+    ],
+    [
+      "xpath-compat",
+      "xpath-compat-0302"
+    ],
+    [
+      "xpath-compat",
+      "xpath-compat-0303"
+    ],
+    [
+      "xpath-compat",
+      "xpath-compat-0601"
+    ],
+    [
+      "xpath-compat",
+      "xpath-compat-0701"
     ],
     [
       "xpath-default-namespace",
@@ -28824,6 +28904,10 @@
     ],
     [
       "xslt-compat",
+      "xslt-compat-004"
+    ],
+    [
+      "xslt-compat",
       "xslt-compat-006"
     ],
     [
@@ -28841,6 +28925,14 @@
     [
       "xslt-compat",
       "xslt-compat-010"
+    ],
+    [
+      "xslt-compat",
+      "xslt-compat-011"
+    ],
+    [
+      "xslt-compat",
+      "xslt-compat-012"
     ],
     [
       "xslt-compat",
