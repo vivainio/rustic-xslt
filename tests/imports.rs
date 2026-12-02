@@ -58,8 +58,18 @@ fn later_imports_outrank_earlier_ones_and_include_shares_precedence() {
 fn same_precedence_conflicts_and_misplaced_imports_are_errors() {
     let conflict = r#"<xsl:variable name="x" select="1"/><xsl:variable name="x" select="2"/>"#;
     assert_eq!(run(conflict, "<r/>").unwrap_err().code, "XTSE0630");
+    // XSLT 3.0 lifted the rule that imports come first; 2.0 stylesheets still have it.
     let late = r#"<xsl:template match="/"/><xsl:import href="base.xsl"/>"#;
-    assert_eq!(run(late, "<r/>").unwrap_err().code, "XTSE0200");
+    assert!(run(late, "<r/>").is_ok());
+    let late_2 = format!(
+        r#"<xsl:stylesheet version="2.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">{late}</xsl:stylesheet>"#
+    );
+    assert_eq!(
+        Stylesheet::compile_with_resolver(&late_2, &module)
+            .err()
+            .map(|e| e.code),
+        Some("XTSE0200".into())
+    );
     assert!(
         Stylesheet::compile(&format!(
             r#"<xsl:stylesheet {HEAD}><xsl:import href="base.xsl"/></xsl:stylesheet>"#
