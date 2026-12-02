@@ -945,6 +945,7 @@ pub(crate) fn transform<R: BufRead, W: Write>(
                 initial_match_selection: None,
                 initial_function: None,
                 initial_function_check: None,
+                collections: Default::default(),
                 source_uri: None,
                 limits: crate::Limits {
                     max_output_bytes: remaining,

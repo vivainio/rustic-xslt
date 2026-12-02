@@ -176,6 +176,9 @@ pub struct TransformOptions {
     /// Resource loader for `doc()`, `document()`, `unparsed-text()`,
     /// `unparsed-text-lines()` and `json-doc()`. It receives resolved URIs.
     pub resolver: Option<ResourceResolver>,
+    /// Collections for `fn:collection` and `fn:uri-collection`: collection URI to member
+    /// document URIs. The empty URI is the default collection.
+    pub collections: std::collections::BTreeMap<String, Vec<String>>,
 }
 
 /// A secondary result created by `xsl:result-document`.

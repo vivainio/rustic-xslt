@@ -1998,6 +1998,7 @@ fn function_arity(name: &str) -> Option<(usize, usize)> {
         "id" | "element-with-id" => (1, 2),
         "unparsed-entity-uri" | "unparsed-entity-public-id" => (1, 2),
         "doc" | "doc-available" => (1, 1),
+        "collection" | "uri-collection" => (0, 1),
         "document" => (1, 2),
         "system-property" | "element-available" | "type-available" => (1, 1),
         "function-available" => (1, 2),
@@ -3605,6 +3606,52 @@ fn call_named<'a>(
             }
         }
         ordered(found)
+    } else if matches!(name, "collection" | "uri-collection") {
+        let key = match args.first().map(Vec::as_slice) {
+            None | Some([]) => String::new(),
+            Some(_) => crate::string_functions::string(&args[0], false, backwards)?,
+        };
+        let runtime = vars
+            .runtime
+            .clone()
+            .ok_or_else(|| err("FODC0004", "no collections are available"))?;
+        let members = runtime
+            .options
+            .collections
+            .get(key.trim())
+            .cloned()
+            .ok_or_else(|| err("FODC0004", format!("unknown collection: {key}")))?;
+        let mut result = vec![];
+        for member in members {
+            budget.tick()?;
+            if name == "uri-collection" {
+                result.push(Item::AnyUri(member));
+                continue;
+            }
+            // A fragment selects the element with that xml:id in the member document.
+            let (path, fragment) = member.split_once('#').unwrap_or((&member, ""));
+            let document = load_document(path, vars, budget)?;
+            if fragment.is_empty() {
+                result.extend(document);
+                continue;
+            }
+            for item in document {
+                if let Item::Node(node) = item {
+                    result.extend(
+                        node.descendants()
+                            .into_iter()
+                            .filter(|n| {
+                                n.is_element()
+                                    && n.raw
+                                        .attribute(("http://www.w3.org/XML/1998/namespace", "id"))
+                                        == Some(fragment)
+                            })
+                            .map(Item::Node),
+                    );
+                }
+            }
+        }
+        result
     } else if matches!(name, "doc" | "doc-available") {
         if args[0].is_empty() {
             return Ok(if name == "doc-available" {

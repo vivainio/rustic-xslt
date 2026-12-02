@@ -252,6 +252,26 @@ fn run(req: Value) -> Value {
             .get("initialFunctionCheck")
             .and_then(Value::as_str)
             .map(str::to_owned),
+        collections: req
+            .get("collections")
+            .and_then(Value::as_object)
+            .map(|collections| {
+                collections
+                    .iter()
+                    .map(|(uri, members)| {
+                        (
+                            uri.clone(),
+                            members
+                                .as_array()
+                                .into_iter()
+                                .flatten()
+                                .filter_map(|m| m.as_str().map(str::to_owned))
+                                .collect(),
+                        )
+                    })
+                    .collect()
+            })
+            .unwrap_or_default(),
         source_uri: req
             .get("sourceURI")
             .and_then(Value::as_str)

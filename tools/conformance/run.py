@@ -292,6 +292,21 @@ def environment(node, registry, seen=()):
             result.setdefault("resources", {})[uri] = read_resource(part, base)
         elif kind == "param":
             result["params"].update(parameters([part], statics=result.setdefault("staticParams", {})))
+        elif kind == "collection":
+            check_attrs(part, ["uri"])
+            members = []
+            for member in part:
+                if tag(member) != "source":
+                    raise HarnessError("unsupported collection member")
+                check_attrs(member, ["file", "uri", "validation"])
+                member_uri = resource_uri(member, base)
+                if member.get("file"):
+                    member.set("file", member.get("file").split("#")[0])
+                if member_uri is None or member.get("validation", "skip") != "skip":
+                    raise HarnessError("collection member requires a URI")
+                result.setdefault("resources", {})[member_uri.split("#")[0]] = read_resource(member, base)
+                members.append(member_uri)
+            result.setdefault("collections", {})[part.get("uri", "")] = members
         elif kind == "collation":
             # Standard UCA collations are built into the engine; custom ones cannot be registered.
             check_attrs(part, ["uri", "default"])
