@@ -611,6 +611,42 @@ fn attrs(n: Node<'_, '_>, allowed: &[&str]) -> Result<(), Diagnostic> {
         if a.namespace().is_none() && a.name() == "use-when" {
             continue;
         }
+        if a.namespace().is_none()
+            && n.tag_name().namespace() == Some(XSL)
+            && matches!(a.name(), "validation" | "type")
+            && matches!(
+                n.tag_name().name(),
+                "copy" | "copy-of" | "element" | "attribute" | "document" | "result-document"
+            )
+        {
+            // Without a schema there are no types to validate against or annotate with:
+            // strip, preserve and lax have no effect, and anything needing a schema is an error.
+            if a.name() == "type" || a.value().trim() == "strict" {
+                return Err(static_error(
+                    n,
+                    "XTSE1660",
+                    "this processor is not schema-aware: validation and type are not available",
+                ));
+            }
+            if !matches!(a.value().trim(), "strip" | "preserve" | "lax") {
+                return Err(static_error(n, "XTSE0020", "invalid validation value"));
+            }
+            continue;
+        }
+        if a.namespace().is_none()
+            && a.name() == "input-type-annotations"
+            && matches!(n.tag_name().name(), "stylesheet" | "transform")
+            && n.tag_name().namespace() == Some(XSL)
+        {
+            if !matches!(a.value().trim(), "strip" | "preserve" | "unspecified") {
+                return Err(static_error(
+                    n,
+                    "XTSE0020",
+                    "invalid input-type-annotations value",
+                ));
+            }
+            continue;
+        }
         if a.namespace().is_none() && a.name() == "expand-text" {
             boolean_attribute(n, "expand-text", false)?;
             continue;

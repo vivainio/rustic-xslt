@@ -178,3 +178,20 @@ fn import_need_not_come_first_from_xslt_3() {
     assert_eq!(sheet("2.0"), "XTSE0200");
     assert_eq!(sheet("3.0"), "");
 }
+
+#[test]
+fn validation_attributes_without_a_schema() {
+    let body = |attr: &str| {
+        format!(r#"<xsl:template match="/"><xsl:copy-of select="." {attr}/></xsl:template>"#)
+    };
+    for fine in ["strip", "preserve", "lax"] {
+        assert_eq!(
+            compile_error(&body(&format!(r#"validation="{fine}""#))),
+            "",
+            "{fine}"
+        );
+    }
+    assert_eq!(compile_error(&body(r#"validation="strict""#)), "XTSE1660");
+    assert_eq!(compile_error(&body(r#"type="xs:integer""#)), "XTSE1660");
+    assert_eq!(compile_error(&body(r#"validation="bogus""#)), "XTSE0020");
+}
