@@ -347,6 +347,24 @@ fn version_class(version: &str) -> u8 {
         _ => 3,
     }
 }
+/// The version in effect at `n`, from its nearest `version` attribute (0.0 when none is found).
+fn effective_version(n: Node<'_, '_>) -> f64 {
+    for ancestor in n.ancestors().filter(Node::is_element) {
+        let version = if ancestor.tag_name().namespace() == Some(XSL) {
+            ancestor.attribute("version")
+        } else {
+            ancestor.attribute((XSL, "version"))
+        };
+        if let Some(version) = version {
+            return version.trim().parse().unwrap_or(0.0);
+        }
+    }
+    0.0
+}
+/// Forwards-compatible mode: the version in effect is later than this processor's.
+fn forwards_compatible(n: Node<'_, '_>) -> bool {
+    effective_version(n) > 3.0
+}
 fn xslt_version(n: Node<'_, '_>) -> u8 {
     let root = n.document().root_element();
     let version = if root.tag_name().namespace() == Some(XSL) {
@@ -652,6 +670,13 @@ fn attrs(n: Node<'_, '_>, allowed: &[&str]) -> Result<(), Diagnostic> {
             continue;
         }
         if n.tag_name().namespace() == Some(XSL) && a.namespace().is_some_and(|uri| uri != XSL) {
+            continue;
+        }
+        if (a.namespace().is_some() || !allowed.contains(&a.name()))
+            && n.tag_name().namespace() == Some(XSL)
+            && forwards_compatible(n)
+        {
+            // Forwards-compatible mode ignores attributes this version does not define.
             continue;
         }
         if a.namespace().is_some() || !allowed.contains(&a.name()) {
@@ -3106,6 +3131,33 @@ fn body(
                         let params = with_params(n, depth, false)?;
                         out.push(Instruction::Call(id, params));
                     }
+                    _ if forwards_compatible(n) => {
+                        // An instruction from a later version: run its xsl:fallback children, or
+                        // fail at run time when there are none.
+                        let fallbacks: Vec<Node<'_, '_>> = n
+                            .children()
+                            .filter(|c| {
+                                c.is_element()
+                                    && c.tag_name().namespace() == Some(XSL)
+                                    && c.tag_name().name() == "fallback"
+                            })
+                            .collect();
+                        if fallbacks.is_empty() {
+                            out.push(Instruction::Sequence(Expr::Call(
+                                "error".into(),
+                                vec![Expr::Call(
+                                    "QName".into(),
+                                    vec![
+                                        Expr::String("http://www.w3.org/2005/xqt-errors".into()),
+                                        Expr::String("XTDE1450".into()),
+                                    ],
+                                )],
+                            )));
+                        }
+                        for fallback in fallbacks {
+                            out.extend(body(fallback, depth + 1, false)?);
+                        }
+                    }
                     other => {
                         return Err(error(n, format!("unsupported XSLT instruction: {other}")));
                     }
@@ -4854,6 +4906,8 @@ fn declarations(
                     },
                 );
             }
+            // Declarations from a later version are ignored in forwards-compatible mode.
+            _ if forwards_compatible(n) => {}
             other => return Err(error(n, format!("unsupported declaration: {other}"))),
         }
     }

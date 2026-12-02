@@ -195,3 +195,24 @@ fn validation_attributes_without_a_schema() {
     assert_eq!(compile_error(&body(r#"type="xs:integer""#)), "XTSE1660");
     assert_eq!(compile_error(&body(r#"validation="bogus""#)), "XTSE0020");
 }
+
+#[test]
+fn forwards_compatible_mode_ignores_later_features() {
+    let run = |version: &str, body: &str| {
+        Stylesheet::compile(&format!(
+            r#"<xsl:stylesheet version="{version}" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output method="text"/><xsl:new-declaration/><xsl:template match="/">{body}</xsl:template></xsl:stylesheet>"#
+        ))
+        .and_then(|s| s.transform("<r/>"))
+    };
+    // Unknown declarations and attributes are ignored; unknown instructions use xsl:fallback.
+    let got = run(
+        "4.0",
+        r#"<xsl:future banana="1"><xsl:fallback>ok</xsl:fallback></xsl:future>"#,
+    );
+    assert_eq!(got.unwrap(), "ok");
+    // Without a fallback the instruction fails when it is evaluated.
+    let got = run("4.0", r#"<xsl:future/>"#);
+    assert_eq!(got.unwrap_err().code, "XTDE1450");
+    // At version 3.0 the same stylesheet is not forwards-compatible.
+    assert!(run("3.0", r#"<xsl:value-of select="1"/>"#).is_err());
+}
