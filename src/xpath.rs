@@ -50,6 +50,9 @@ pub(crate) struct Step {
 }
 #[derive(Debug, Clone)]
 pub(crate) enum Expr {
+    /// An expression evaluated with XPath 1.0 backwards-compatible behaviour switched on or off
+    /// by a `version` attribute below the stylesheet element.
+    Compat(bool, Box<Expr>),
     /// An expression evaluated under a non-default `default-collation` (its URI).
     Collated(String, Box<Expr>),
     String(String),
@@ -217,6 +220,21 @@ pub(crate) enum Item<'a> {
     Array(std::rc::Rc<Vec<Value<'a>>>),
 }
 pub(crate) type Value<'a> = Vec<Item<'a>>;
+thread_local! {
+    /// Set while evaluating an expression whose compatibility mode comes from a `version`
+    /// attribute below the stylesheet element.
+    static ELEMENT_COMPAT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+impl Expr {
+    /// The expression without the wrappers that scope compatibility mode and collation.
+    pub(crate) fn unwrapped(self) -> Expr {
+        let mut e = self;
+        while let Expr::Compat(_, inner) | Expr::Collated(_, inner) = e {
+            e = *inner;
+        }
+        e
+    }
+}
 #[derive(Clone)]
 pub(crate) struct Variables<'a> {
     values: std::rc::Rc<BTreeMap<String, Value<'a>>>,
@@ -317,7 +335,10 @@ impl Item<'_> {
         }
     }
     pub fn string_compat(&self, backwards: bool) -> String {
-        if backwards && let Self::Number(n) = self {
+        if backwards
+            && !ELEMENT_COMPAT.with(std::cell::Cell::get)
+            && let Self::Number(n) = self
+        {
             n.legacy_string()
         } else {
             self.string()
@@ -386,6 +407,9 @@ pub(crate) const CURRENT_KEY: &str = "\u{0}current-grouping-key";
 const DYNAMIC_LOOKUP_CONTEXT: &str = "\u{0}dynamic-lookup-context";
 /// Namespace-map key carrying the static default collation URI of an expression.
 pub(crate) const DEFAULT_COLLATION: &str = "\u{0}default-collation";
+/// Namespace-map key: "1" or "0" when a `version` below the stylesheet element turns
+/// backwards-compatible behaviour on or off for an expression.
+pub(crate) const COMPAT_MODE: &str = "\u{0}compat-mode";
 pub(crate) const STATIC_BASE_URI: &str = "\u{0}static-base-uri";
 fn base_sensitive(name: &str) -> bool {
     matches!(
@@ -780,8 +804,12 @@ fn parse_inner(
     if p.peek() != &Token::End {
         return Err(syntax("unexpected token after expression"));
     }
-    Ok(match p.namespaces.get(DEFAULT_COLLATION) {
+    let e = match p.namespaces.get(DEFAULT_COLLATION) {
         Some(uri) => Expr::Collated(uri.clone(), Box::new(e)),
+        None => e,
+    };
+    Ok(match p.namespaces.get(COMPAT_MODE).map(String::as_str) {
+        Some(mode) => Expr::Compat(mode == "1", Box::new(e)),
         None => e,
     })
 }
@@ -2349,6 +2377,13 @@ pub(crate) fn eval<'a>(
         vars
     };
     let result = match e {
+        Expr::Compat(on, inner) => {
+            // Element-level compatibility keeps XPath 2.0 number formatting (INF, not Infinity).
+            let previous = ELEMENT_COMPAT.with(|flag| flag.replace(true));
+            let result = eval(inner, focus, vars, budget, depth, *on);
+            ELEMENT_COMPAT.with(|flag| flag.set(previous));
+            return result;
+        }
         Expr::Collated(uri, inner) => {
             let collation = crate::collation::Collation::parse(uri)?;
             let previous = crate::collation::Collation::replace_current(collation, uri.clone());

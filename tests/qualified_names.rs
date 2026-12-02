@@ -345,3 +345,13 @@ fn unicode_name_continuations_cannot_start_names() {
         assert!(Stylesheet::compile(&source).is_err(), "{name}");
     }
 }
+
+#[test]
+fn a_version_below_the_stylesheet_element_scopes_backwards_compatibility() {
+    let sheet = r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output method="text"/><xsl:template match="/"><a xsl:version="1.0"><xsl:value-of select="1 to 3"/>/<xsl:value-of select="'10' = 10.0"/></a>|<b xsl:version="2.0"><xsl:value-of select="1 to 3"/></b>|<xsl:value-of select="1 to 3"/></xsl:template></xsl:stylesheet>"#;
+    let out = rust_xslt::Stylesheet::compile(sheet)
+        .unwrap()
+        .transform("<d/>")
+        .unwrap();
+    assert_eq!(out, "1/true|1 2 3|1 2 3");
+}

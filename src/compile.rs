@@ -630,6 +630,8 @@ fn choose_branches<'a>(n: Node<'a, 'a>) -> Result<Vec<(Option<Expr>, Node<'a, 'a
     Ok(branches)
 }
 thread_local! {
+    /// Whether the principal module runs in backwards-compatible mode, to spot modules that differ.
+    static PRINCIPAL_BC: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
     static MODULE_BASE_URI: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
 }
 thread_local! {
@@ -692,6 +694,43 @@ fn stylesheet_base_uri(n: Node<'_, '_>) -> Option<String> {
     }
     base
 }
+/// `Some("1")` / `Some("0")` when a `version` attribute below the stylesheet element sets
+/// backwards-compatible mode on or off; `None` when the stylesheet element's own version applies.
+fn local_compat_mode(n: Node<'_, '_>) -> Option<&'static str> {
+    let root = n.document().root_element();
+    for ancestor in n.ancestors().filter(Node::is_element) {
+        if ancestor == root {
+            // An included or imported module may use another mode than the principal one.
+            let own = if root.tag_name().namespace() == Some(XSL) {
+                root.attribute("version")
+            } else {
+                root.attribute((XSL, "version"))
+            };
+            let principal = PRINCIPAL_BC.with(std::cell::Cell::get)?;
+            let module = version_class(own?) == 1;
+            return (module != principal).then_some(if module { "1" } else { "0" });
+        }
+        let version = ancestor
+            .attributes()
+            .find(|a| {
+                a.name() == "version"
+                    && if ancestor.tag_name().namespace() == Some(XSL) {
+                        a.namespace().is_none()
+                    } else {
+                        a.namespace() == Some(XSL)
+                    }
+            })
+            .map(|a| a.value());
+        if let Some(version) = version {
+            return version
+                .trim()
+                .parse::<f64>()
+                .ok()
+                .map(|v| if v < 2.0 { "1" } else { "0" });
+        }
+    }
+    None
+}
 /// The in-scope `default-collation`: the first recognised URI of the nearest declaring
 /// ancestor. `None` means the codepoint collation.
 fn default_collation(n: Node<'_, '_>) -> Option<String> {
@@ -733,6 +772,9 @@ fn namespaces(n: Node<'_, '_>) -> BTreeMap<String, String> {
     namespaces.insert("xml".into(), "http://www.w3.org/XML/1998/namespace".into());
     if let Some(uri) = default_collation(n) {
         namespaces.insert(xpath::DEFAULT_COLLATION.into(), uri);
+    }
+    if let Some(mode) = local_compat_mode(n) {
+        namespaces.insert(xpath::COMPAT_MODE.into(), mode.into());
     }
     if let Some(uri) = stylesheet_base_uri(n) {
         namespaces.insert(xpath::STATIC_BASE_URI.into(), uri);
@@ -2325,7 +2367,7 @@ fn space_rules(n: Node<'_, '_>, strip: bool) -> Result<Vec<crate::whitespace::Ru
                 .ok_or_else(|| error(n, "unbound whitespace-rule prefix"))?;
             (Some(uri.into()), None, 1)
         } else {
-            let e = expr(n, token)?;
+            let e = expr(n, token)?.unwrapped();
             let Expr::Path(base, steps) = e else {
                 return Err(error(n, "invalid whitespace-rule name"));
             };
@@ -2451,7 +2493,7 @@ fn body(
                         )?;
                         let unescaped = boolean_attribute(n, "disable-output-escaping", false)?;
                         let first = out.len();
-                        let local_backwards = match unqualified_attribute(n, "version") {
+                        let own_version = match unqualified_attribute(n, "version") {
                             None => None,
                             Some("1.0") => Some(true),
                             Some("2.0" | "3.0") => Some(false),
@@ -2463,6 +2505,9 @@ fn body(
                                 ));
                             }
                         };
+                        // A version on an enclosing element below the stylesheet applies too.
+                        let local_backwards =
+                            own_version.or_else(|| local_compat_mode(n).map(|mode| mode == "1"));
                         if let Some(select) = unqualified_attribute(n, "select") {
                             sequence_select_content(n).map_err(|mut error| {
                                 error.code = "XTSE0870".into();
@@ -5492,7 +5537,8 @@ fn may_reference_variable(expression: &Expr, name: &str) -> bool {
                 pending.push(base);
                 pending.extend(expressions);
             }
-            Expr::Collated(_, inner)
+            Expr::Compat(_, inner)
+            | Expr::Collated(_, inner)
             | Expr::Unary(_, inner)
             | Expr::TypeOp(_, inner, _)
             | Expr::QNameCast(inner, _, _, _)
@@ -6639,6 +6685,7 @@ fn compile_inner(source: &str, resolver: Option<Resolver<'_>>) -> Result<Stylesh
     let root = doc.root_element();
     let simplified = root.tag_name().namespace() != Some(XSL);
     let version = module_version(root)?;
+    PRINCIPAL_BC.with(|bc| bc.set(Some(version_class(version) == 1)));
     let mut sheet = Stylesheet {
         templates: vec![],
         namespace_aliases: BTreeMap::new(),
