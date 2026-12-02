@@ -292,6 +292,11 @@ def environment(node, registry, seen=()):
             result.setdefault("resources", {})[uri] = read_resource(part, base)
         elif kind == "param":
             result["params"].update(parameters([part], statics=result.setdefault("staticParams", {})))
+        elif kind == "collation":
+            # Standard UCA collations are built into the engine; custom ones cannot be registered.
+            check_attrs(part, ["uri", "default"])
+            if not part.get("uri", "").startswith("http://www.w3.org/2013/collation/UCA") or part.get("default"):
+                raise HarnessError(f"unsupported collation: {part.get('uri')}")
         else:
             raise HarnessError(f"unsupported environment component: {kind}")
     return result

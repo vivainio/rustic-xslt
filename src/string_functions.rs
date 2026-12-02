@@ -80,7 +80,7 @@ pub(crate) fn evaluate<'a>(
     if name == "contains-token" {
         let collation = match args.get(2) {
             Some(uri) => Collation::parse(&string(uri, false, backwards)?)?,
-            None => Collation::Codepoint,
+            None => Collation::current(),
         };
         let token = string(&args[1], false, backwards)?;
         let token = token.trim_matches([' ', '\t', '\r', '\n']).to_owned();
@@ -134,7 +134,7 @@ pub(crate) fn evaluate<'a>(
         let right = string(&args[1], true, backwards)?;
         let collation = match args.get(2) {
             Some(uri) => Collation::parse(&string(uri, false, backwards)?)?,
-            None => Collation::Codepoint,
+            None => Collation::current(),
         };
         for _ in left.bytes().chain(right.bytes()) {
             budget.tick()?;
@@ -198,7 +198,7 @@ pub(crate) fn evaluate<'a>(
         let right = string(&args[1], true, backwards)?;
         let collation = match args.get(2) {
             Some(uri) => Collation::parse(&string(uri, false, backwards)?)?,
-            None => Collation::Codepoint,
+            None => Collation::current(),
         };
         if args[0].is_empty() || args[1].is_empty() {
             return Ok(vec![]);

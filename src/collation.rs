@@ -49,7 +49,26 @@ fn unsupported() -> Diagnostic {
     Diagnostic::new("FOCH0002", "unsupported collation", "run")
 }
 
+thread_local! {
+    static DEFAULT: std::cell::RefCell<(Collation, String)> =
+        std::cell::RefCell::new((Collation::Codepoint, CODEPOINT.into()));
+}
+
 impl Collation {
+    /// The default collation of the expression being evaluated.
+    pub(crate) fn current() -> Self {
+        DEFAULT.with(|d| d.borrow().0)
+    }
+    pub(crate) fn current_uri() -> String {
+        DEFAULT.with(|d| d.borrow().1.clone())
+    }
+    /// Install a default collation, returning the previous one to restore.
+    pub(crate) fn replace_current(collation: Self, uri: String) -> (Self, String) {
+        DEFAULT.with(|d| d.replace((collation, uri)))
+    }
+    pub(crate) fn codepoint_uri() -> &'static str {
+        CODEPOINT
+    }
     pub(crate) fn parse(uri: &str) -> Result<Self, Diagnostic> {
         match uri {
             CODEPOINT => return Ok(Self::Codepoint),

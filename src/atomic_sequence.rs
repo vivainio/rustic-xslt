@@ -15,7 +15,7 @@ pub(crate) fn evaluate<'a>(
     let distinct = name == "distinct-values";
     let collation = match args.get(if distinct { 1 } else { 2 }) {
         Some(uri) => Collation::parse(&crate::string_functions::string(uri, false, false)?)?,
-        None => Collation::Codepoint,
+        None => Collation::current(),
     };
     let search = if distinct {
         None

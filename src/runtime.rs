@@ -616,7 +616,7 @@ fn form_groups<'a>(
     };
     let mut groups: Vec<Group<'a>> = vec![];
     match grouping {
-        Grouping::By(e, composite) => {
+        Grouping::By(e, composite, collation) => {
             for (index, item) in items.iter().enumerate() {
                 budget.tick()?;
                 let keys = xpath::flatten_arrays(xpath::eval(
@@ -639,7 +639,9 @@ fn form_groups<'a>(
                         key.as_ref().is_some_and(|key| {
                             key.len() == keys.len()
                                 && key.iter().zip(&keys).all(|(left, right)| {
-                                    crate::deep_equal::atomic_equal(left, right, true)
+                                    crate::deep_equal::atomic_equal_with(
+                                        left, right, true, *collation,
+                                    )
                                 })
                         })
                     }) {
@@ -655,13 +657,14 @@ fn form_groups<'a>(
                 }) {
                     if seen
                         .iter()
-                        .any(|k| crate::deep_equal::atomic_equal(k, &key, true))
+                        .any(|k| crate::deep_equal::atomic_equal_with(k, &key, true, *collation))
                     {
                         continue;
                     }
                     match groups.iter_mut().find(|(k, _)| {
-                        k.as_ref()
-                            .is_some_and(|k| crate::deep_equal::atomic_equal(&k[0], &key, true))
+                        k.as_ref().is_some_and(|k| {
+                            crate::deep_equal::atomic_equal_with(&k[0], &key, true, *collation)
+                        })
                     }) {
                         Some((_, members)) => members.push(item.clone()),
                         None => groups.push((Some(vec![key.clone()]), vec![item.clone()])),
@@ -670,7 +673,7 @@ fn form_groups<'a>(
                 }
             }
         }
-        Grouping::Adjacent(e, composite) => {
+        Grouping::Adjacent(e, composite, collation) => {
             for (index, item) in items.iter().enumerate() {
                 budget.tick()?;
                 let keys = xpath::flatten_arrays(xpath::eval(
@@ -699,7 +702,7 @@ fn form_groups<'a>(
                     Some((Some(k), members))
                         if k.len() == keys.len()
                             && k.iter().zip(&keys).all(|(left, right)| {
-                                crate::deep_equal::atomic_equal(left, right, true)
+                                crate::deep_equal::atomic_equal_with(left, right, true, *collation)
                             }) =>
                     {
                         members.push(item.clone());

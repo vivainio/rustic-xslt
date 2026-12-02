@@ -418,7 +418,11 @@ pub(crate) fn parse(
     if version < 3 && trimmed.starts_with('(') {
         return Err(invalid_pattern("parenthesized patterns require XSLT 3.0"));
     }
-    let e = xpath::parse(source, namespaces)?;
+    let e = match xpath::parse(source, namespaces)? {
+        // Predicates in patterns run under the codepoint collation for now.
+        Expr::Collated(_, inner) => *inner,
+        e => e,
+    };
     if trimmed.starts_with('(')
         && matches!(&e, Expr::Filter(base, _) if matches!(base.as_ref(), Expr::Context))
     {
@@ -468,7 +472,8 @@ fn validate_grouping_functions(expression: &Expr) -> Result<(), Diagnostic> {
                 pending.push(base);
                 pending.extend(predicates);
             }
-            Expr::Unary(_, e)
+            Expr::Collated(_, e)
+            | Expr::Unary(_, e)
             | Expr::TypeOp(_, e, _)
             | Expr::QNameCast(e, _, _, _)
             | Expr::StaticName(e, _, _)

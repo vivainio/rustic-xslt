@@ -33,7 +33,7 @@ pub(crate) fn evaluate<'a>(
     args: &[Value<'a>],
     budget: &mut Budget,
 ) -> Result<Value<'a>, Diagnostic> {
-    let mut collation = Collation::Codepoint;
+    let mut collation = Collation::current();
     if matches!(name, "min" | "max")
         && let Some(collation_arg) = args.get(1)
     {
@@ -187,12 +187,12 @@ pub(crate) fn sort<'a>(
         Some(uri) => {
             let uri = crate::string_functions::string(uri, true, false)?;
             if args[1].is_empty() {
-                Collation::Codepoint
+                Collation::current()
             } else {
                 Collation::parse(&uri)?
             }
         }
-        None => Collation::Codepoint,
+        None => Collation::current(),
     };
     let mut keyed: Vec<(Value<'a>, Item<'a>)> = Vec::with_capacity(args[0].len());
     for (index, item) in args[0].iter().enumerate() {

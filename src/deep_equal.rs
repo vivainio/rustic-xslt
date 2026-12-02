@@ -73,7 +73,7 @@ pub(crate) fn atomic_equal_with(
     }
 }
 pub(crate) fn evaluate(args: &[Value<'_>], budget: &mut Budget) -> Result<bool, Diagnostic> {
-    let mut collation_used = Collation::Codepoint;
+    let mut collation_used = Collation::current();
     if let Some(collation) = args.get(2) {
         let [item] = collation.as_slice() else {
             return Err(Diagnostic::new(
@@ -132,7 +132,10 @@ pub(crate) fn evaluate(args: &[Value<'_>], budget: &mut Budget) -> Result<bool, 
             }
             for attribute in other {
                 budget.tick()?;
-                if attributes.get(&attribute.name()) != Some(&attribute.string()) {
+                if !attributes
+                    .get(&attribute.name())
+                    .is_some_and(|value| collation_used.equal(value, &attribute.string()))
+                {
                     return Ok(false);
                 }
             }
@@ -151,7 +154,7 @@ pub(crate) fn evaluate(args: &[Value<'_>], budget: &mut Budget) -> Result<bool, 
                     _ => return Ok(false),
                 }
             }
-        } else if a.string() != b.string() {
+        } else if !collation_used.equal(&a.string(), &b.string()) {
             return Ok(false);
         }
     }

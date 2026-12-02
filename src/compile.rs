@@ -158,8 +158,8 @@ pub(crate) struct NumberSpec {
 }
 #[derive(Debug)]
 pub(crate) enum Grouping {
-    By(Expr, bool),
-    Adjacent(Expr, bool),
+    By(Expr, bool, crate::collation::Collation),
+    Adjacent(Expr, bool, crate::collation::Collation),
     Starting(Vec<crate::pattern::Branch>),
     Ending(Vec<crate::pattern::Branch>),
 }
@@ -637,6 +637,22 @@ fn stylesheet_base_uri(n: Node<'_, '_>) -> Option<String> {
     }
     base
 }
+/// The in-scope `default-collation`: the first recognised URI of the nearest declaring
+/// ancestor. `None` means the codepoint collation.
+fn default_collation(n: Node<'_, '_>) -> Option<String> {
+    let list = n.ancestors().find_map(|ancestor| {
+        if ancestor.tag_name().namespace() == Some(XSL) {
+            ancestor.attribute("default-collation")
+        } else {
+            ancestor.attribute((XSL, "default-collation"))
+        }
+    })?;
+    let uri = list
+        .split([' ', '\t', '\r', '\n'])
+        .filter(|u| !u.is_empty())
+        .find(|u| crate::collation::Collation::parse(u).is_ok())?;
+    (uri != "http://www.w3.org/2005/xpath-functions/collation/codepoint").then(|| uri.to_owned())
+}
 fn namespaces(n: Node<'_, '_>) -> BTreeMap<String, String> {
     let namespace_node = if n.is_element() {
         n
@@ -660,6 +676,9 @@ fn namespaces(n: Node<'_, '_>) -> BTreeMap<String, String> {
         );
     }
     namespaces.insert("xml".into(), "http://www.w3.org/XML/1998/namespace".into());
+    if let Some(uri) = default_collation(n) {
+        namespaces.insert(xpath::DEFAULT_COLLATION.into(), uri);
+    }
     if let Some(uri) = stylesheet_base_uri(n) {
         namespaces.insert(xpath::STATIC_BASE_URI.into(), uri);
     }
@@ -765,6 +784,13 @@ fn attrs(n: Node<'_, '_>, allowed: &[&str]) -> Result<(), Diagnostic> {
                     "invalid input-type-annotations value",
                 ));
             }
+            continue;
+        }
+        if a.name() == "default-collation"
+            && (a.namespace().is_none() && n.tag_name().namespace() == Some(XSL)
+                || a.namespace() == Some(XSL))
+        {
+            // Applied by `default_collation` when expressions are parsed.
             continue;
         }
         if a.namespace().is_none() && a.name() == "expand-text" {
@@ -1862,7 +1888,11 @@ fn compile_merge(n: Node<'_, '_>, depth: usize) -> Result<Instruction, Diagnosti
     let merged = Expr::Sorted(Box::new(Expr::Sequence(tagged)), sort_keys);
     Ok(Instruction::ForEachGroup(
         merged,
-        Grouping::Adjacent(lookup(Expr::Context, string("k")), true),
+        Grouping::Adjacent(
+            lookup(Expr::Context, string("k")),
+            true,
+            crate::collation::Collation::Codepoint,
+        ),
         vec![],
         body(action, depth + 1, false)?,
     ))
@@ -1994,6 +2024,10 @@ fn sort_key(
                 e
             })?,
         ),
+        None => match default_collation(c) {
+            Some(uri) => Some(crate::collation::Collation::parse(&uri)?),
+            None => None,
+        },
         _ => None,
     };
     if dynamic.stable.is_none() {
@@ -3251,16 +3285,26 @@ fn body(
                                 "collation and composite require group-by or group-adjacent",
                             ));
                         }
-                        if let Some(collation) = n.attribute("collation")
-                            && collation
-                                != "http://www.w3.org/2005/xpath-functions/collation/codepoint"
-                        {
+                        if n.attribute("collation").is_some_and(|c| c.contains('{')) {
                             return Err(error(n, "unsupported grouping collation"));
                         }
+                        let collation = match n.attribute("collation") {
+                            Some(uri) => {
+                                crate::collation::Collation::parse(uri.trim()).map_err(|_| {
+                                    static_error(n, "XTSE1110", "unsupported collation")
+                                })?
+                            }
+                            None => match default_collation(n) {
+                                Some(uri) => crate::collation::Collation::parse(&uri)?,
+                                None => crate::collation::Collation::Codepoint,
+                            },
+                        };
                         let value = n.attribute(*attribute).unwrap();
                         let grouping = match *attribute {
-                            "group-by" => Grouping::By(expr(n, value)?, composite),
-                            "group-adjacent" => Grouping::Adjacent(expr(n, value)?, composite),
+                            "group-by" => Grouping::By(expr(n, value)?, composite, collation),
+                            "group-adjacent" => {
+                                Grouping::Adjacent(expr(n, value)?, composite, collation)
+                            }
                             "group-starting-with" => Grouping::Starting(crate::pattern::parse(
                                 value,
                                 namespaces(n),
@@ -3366,6 +3410,7 @@ fn body(
                             "xpath-default-namespace",
                             "inherit-namespaces",
                             "default-mode",
+                            "default-collation",
                             "expand-text",
                             "use-when",
                             "use-attribute-sets",
@@ -4873,9 +4918,11 @@ fn declarations(
                 let composite = boolean_attribute(n, "composite", false)?;
                 let collation_uri = n
                     .attribute("collation")
-                    .unwrap_or("http://www.w3.org/2005/xpath-functions/collation/codepoint")
-                    .trim()
-                    .to_owned();
+                    .map(|uri| uri.trim().to_owned())
+                    .or_else(|| default_collation(n))
+                    .unwrap_or_else(|| {
+                        "http://www.w3.org/2005/xpath-functions/collation/codepoint".into()
+                    });
                 let collation = crate::collation::Collation::parse(&collation_uri)
                     .map_err(|_| static_error(n, "XTSE1210", "unsupported key collation"))?;
                 if let Some(previous) = keys.get(&id).and_then(|definitions| definitions.first()) {
@@ -5162,7 +5209,8 @@ fn may_reference_variable(expression: &Expr, name: &str) -> bool {
                 pending.push(base);
                 pending.extend(expressions);
             }
-            Expr::Unary(_, inner)
+            Expr::Collated(_, inner)
+            | Expr::Unary(_, inner)
             | Expr::TypeOp(_, inner, _)
             | Expr::QNameCast(inner, _, _, _)
             | Expr::StaticName(inner, _, _)
@@ -6897,7 +6945,7 @@ fn validate(sheet: &Stylesheet) -> Result<(), Diagnostic> {
                 }
                 Instruction::ForEachGroup(e, grouping, keys, body) => {
                     validate_expression(e, &scope, templates.functions)?;
-                    if let Grouping::By(g, _) | Grouping::Adjacent(g, _) = grouping {
+                    if let Grouping::By(g, ..) | Grouping::Adjacent(g, ..) = grouping {
                         validate_expression(g, &scope, templates.functions)?;
                     }
                     if let Grouping::Starting(branches) | Grouping::Ending(branches) = grouping {

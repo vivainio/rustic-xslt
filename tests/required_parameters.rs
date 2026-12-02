@@ -18,11 +18,11 @@ fn binding_attribute_errors_distinguish_invalid_and_unsupported_features() {
             "XTSE0090"
         );
     }
-    // default-collation is a real XSLT attribute that is not implemented.
+    // default-validation is a real XSLT attribute that is not implemented.
     assert_eq!(
         Stylesheet::compile(&sheet(
             "3.0",
-            r#"<xsl:param name="v" default-collation="urn:test"/>"#
+            r#"<xsl:param name="v" default-validation="strip"/>"#
         ))
         .unwrap_err()
         .code,

@@ -50,6 +50,8 @@ pub(crate) struct Step {
 }
 #[derive(Debug, Clone)]
 pub(crate) enum Expr {
+    /// An expression evaluated under a non-default `default-collation` (its URI).
+    Collated(String, Box<Expr>),
     String(String),
     Number(Number),
     Variable(String),
@@ -382,6 +384,8 @@ pub(crate) const CURRENT_GROUP: &str = "\u{0}current-group";
 pub(crate) const REGEX_GROUPS: &str = "\u{0}regex-groups";
 pub(crate) const CURRENT_KEY: &str = "\u{0}current-grouping-key";
 const DYNAMIC_LOOKUP_CONTEXT: &str = "\u{0}dynamic-lookup-context";
+/// Namespace-map key carrying the static default collation URI of an expression.
+pub(crate) const DEFAULT_COLLATION: &str = "\u{0}default-collation";
 pub(crate) const STATIC_BASE_URI: &str = "\u{0}static-base-uri";
 fn base_sensitive(name: &str) -> bool {
     matches!(
@@ -771,7 +775,10 @@ fn parse_inner(
     if p.peek() != &Token::End {
         return Err(syntax("unexpected token after expression"));
     }
-    Ok(e)
+    Ok(match p.namespaces.get(DEFAULT_COLLATION) {
+        Some(uri) => Expr::Collated(uri.clone(), Box::new(e)),
+        None => e,
+    })
 }
 impl Parser {
     fn peek(&self) -> &Token {
@@ -2331,6 +2338,13 @@ pub(crate) fn eval<'a>(
         vars
     };
     let result = match e {
+        Expr::Collated(uri, inner) => {
+            let collation = crate::collation::Collation::parse(uri)?;
+            let previous = crate::collation::Collation::replace_current(collation, uri.clone());
+            let result = eval(inner, focus, vars, budget, depth, backwards);
+            crate::collation::Collation::replace_current(previous.0, previous.1);
+            return result;
+        }
         Expr::String(s) => vec![Item::String(s.clone())],
         Expr::Number(n) => vec![Item::Number(n.clone())],
         Expr::Variable(n) => vars.get(n).cloned().ok_or_else(|| {
@@ -4950,6 +4964,11 @@ fn call_user_function_inner<'a>(
         return Err(err("XPDY0130", "stylesheet function depth limit exceeded"));
     }
     budget.function_depth += 1;
+    // A function body uses its own static default collation, never the caller's.
+    let caller_collation = crate::collation::Collation::replace_current(
+        crate::collation::Collation::Codepoint,
+        crate::collation::Collation::codepoint_uri().into(),
+    );
     let result = match &function.body {
         UserFunctionBody::Expression(body) => {
             // A grown stack segment starts here, so expression nesting restarts at zero.
@@ -4986,6 +5005,7 @@ fn call_user_function_inner<'a>(
         }
     };
     budget.function_depth -= 1;
+    crate::collation::Collation::replace_current(caller_collation.0, caller_collation.1);
     let result = result?;
     match &function.result {
         Some(ty) => ty.convert(result, "XTTE0780"),
@@ -5073,7 +5093,7 @@ pub(crate) fn compare(
         {
             a.number().partial_cmp(&b.number())
         } else {
-            Some(a.string().cmp(&b.string()))
+            Some(crate::collation::Collation::current().compare(&a.string(), &b.string()))
         }
     } else {
         fn convert<'a>(a: Item<'a>, other: &Item<'_>) -> Result<Item<'a>, Diagnostic> {
@@ -5096,7 +5116,9 @@ pub(crate) fn compare(
         b = convert(b, &a)?;
         match (&a, &b) {
             (Item::Number(a), Item::Number(b)) => a.compare(b),
-            (Item::String(a), Item::String(b)) => Some(a.cmp(b)),
+            (Item::String(a), Item::String(b)) => {
+                Some(crate::collation::Collation::current().compare(a, b))
+            }
             (Item::Boolean(a), Item::Boolean(b)) => Some(a.cmp(b)),
             (Item::Binary(ak, a), Item::Binary(bk, b)) if ak == bk => Some(a.cmp(b)),
             (Item::Temporal(a), Item::Temporal(b)) => {
@@ -5608,7 +5630,7 @@ fn function<'a>(
                 Some(uri) => crate::collation::Collation::parse(&crate::string_functions::string(
                     uri, false, backwards,
                 )?)?,
-                None => crate::collation::Collation::Codepoint,
+                None => crate::collation::Collation::current(),
             };
             budget.charge(text.len())?;
             return Ok(vec![Item::Binary(
@@ -5940,7 +5962,7 @@ fn function<'a>(
     }
     if name == "default-collation" {
         return Ok(vec![Item::AnyUri(
-            "http://www.w3.org/2005/xpath-functions/collation/codepoint".into(),
+            crate::collation::Collation::current_uri(),
         )]);
     }
     if name == "nilled" {
