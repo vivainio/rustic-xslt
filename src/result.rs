@@ -923,6 +923,9 @@ impl Output {
     }
     pub fn text(&mut self, s: &str) -> Result<(), Diagnostic> {
         if s.is_empty() {
+            // A zero-length text node is discarded, but only after adjacent atomic values were
+            // grouped, so it still separates the atomic values on either side of it.
+            self.adjacent_atomic = false;
             return Ok(());
         }
         self.adjacent_atomic = false;

@@ -70,3 +70,17 @@ fn perform_sort_may_have_arbitrary_content() {
     );
     assert_eq!(got.unwrap(), "a b c");
 }
+
+#[test]
+fn an_empty_text_node_separates_adjacent_atomic_values() {
+    // Without the empty text node the values are separated by a space; with it they are not.
+    let spaced = run(r#"<xsl:sequence select="(1, 2)"/>"#, "", SOURCE).unwrap();
+    assert_eq!(spaced, "1 2");
+    let split = run(
+        r#"<xsl:for-each select="1 to 2"><xsl:sequence select="."/><xsl:text/></xsl:for-each>"#,
+        "",
+        SOURCE,
+    )
+    .unwrap();
+    assert_eq!(split, "12");
+}
