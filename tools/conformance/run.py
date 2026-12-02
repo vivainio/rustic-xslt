@@ -707,7 +707,8 @@ def infer_initial_template(request):
         stylesheet = ET.fromstring(request.get("stylesheet", ""))
     except ET.ParseError:
         return
-    if any(
+    # A used package may supply xsl:initial-template, so a package that uses others is tried too.
+    if stylesheet.findall(f".//{XSL}use-package") or any(
         template.get("name") == "xsl:initial-template"
         for template in stylesheet.findall(f".//{XSL}template")
     ):
