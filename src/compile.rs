@@ -356,6 +356,87 @@ fn has_following_content(n: Node<'_, '_>) -> bool {
             || c.is_text() && !xml_space(c.text().unwrap_or_default())
     })
 }
+/// Every element name XSLT 3.0 defines (an XSLT element outside this list is simply invalid).
+const KNOWN_XSLT_ELEMENTS: &[&str] = &[
+    "accept",
+    "accumulator",
+    "accumulator-rule",
+    "analyze-string",
+    "apply-imports",
+    "apply-templates",
+    "assert",
+    "attribute",
+    "attribute-set",
+    "break",
+    "call-template",
+    "catch",
+    "character-map",
+    "choose",
+    "comment",
+    "context-item",
+    "copy",
+    "copy-of",
+    "decimal-format",
+    "document",
+    "element",
+    "evaluate",
+    "expose",
+    "fallback",
+    "for-each",
+    "for-each-group",
+    "fork",
+    "function",
+    "global-context-item",
+    "if",
+    "import",
+    "import-schema",
+    "include",
+    "iterate",
+    "key",
+    "map",
+    "map-entry",
+    "matching-substring",
+    "merge",
+    "merge-action",
+    "merge-key",
+    "merge-source",
+    "message",
+    "mode",
+    "namespace",
+    "namespace-alias",
+    "next-iteration",
+    "next-match",
+    "non-matching-substring",
+    "number",
+    "on-completion",
+    "on-empty",
+    "on-non-empty",
+    "otherwise",
+    "output",
+    "output-character",
+    "override",
+    "package",
+    "param",
+    "perform-sort",
+    "preserve-space",
+    "processing-instruction",
+    "result-document",
+    "sequence",
+    "sort",
+    "source-document",
+    "strip-space",
+    "stylesheet",
+    "template",
+    "text",
+    "transform",
+    "try",
+    "use-package",
+    "value-of",
+    "variable",
+    "when",
+    "where-populated",
+    "with-param",
+];
 /// The version in effect at `n`, from its nearest `version` attribute (0.0 when none is found).
 fn effective_version(n: Node<'_, '_>) -> f64 {
     for ancestor in n.ancestors().filter(Node::is_element) {
@@ -3205,6 +3286,13 @@ fn body(
                             out.extend(body(fallback, depth + 1, false)?);
                         }
                     }
+                    other if !KNOWN_XSLT_ELEMENTS.contains(&other) => {
+                        return Err(static_error(
+                            n,
+                            "XTSE0010",
+                            format!("unknown XSLT instruction: {other}"),
+                        ));
+                    }
                     other => {
                         return Err(error(n, format!("unsupported XSLT instruction: {other}")));
                     }
@@ -6028,7 +6116,7 @@ fn module_version<'a>(root: Node<'a, '_>) -> Result<&'a str, Diagnostic> {
             )
         })?
     };
-    // The version must be a decimal number (XTSE0110); one below 1.0 cannot be a version.
+    // The version must be a decimal number (XTSE0110).
     let trimmed = version.trim();
     let digits = trimmed.strip_prefix(['+', '-']).unwrap_or(trimmed);
     let decimal = !digits.is_empty()
@@ -6042,13 +6130,8 @@ fn module_version<'a>(root: Node<'a, '_>) -> Result<&'a str, Diagnostic> {
             "the version attribute must be a decimal number",
         ));
     }
-    if trimmed.parse::<f64>().is_ok_and(|v| v < 1.0) {
-        return Err(static_error(
-            root,
-            "XTSE0010",
-            "the version attribute must be at least 1.0",
-        ));
-    }
+    // A version below 1.0 is accepted: it is earlier than this processor's, so the stylesheet
+    // runs in backwards-compatible mode.
     Ok(version)
 }
 

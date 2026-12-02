@@ -22,7 +22,13 @@ fn the_version_attribute_has_distinct_error_codes() {
     assert_eq!(code_with_head("", "<xsl:template match='/'/>"), "XTSE0010");
     assert_eq!(code_with_head(r#"version="2.0e3""#, ""), "XTSE0110");
     assert_eq!(code_with_head(r#"version="'2.0'""#, ""), "XTSE0110");
-    assert_eq!(code_with_head(r#"version="0.5""#, ""), "XTSE0010");
+    // A version below 1.0 is simply an earlier version, not an error.
+    assert!(
+        Stylesheet::compile(
+            r#"<xsl:stylesheet version="0.5" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"/>"#
+        )
+        .is_ok()
+    );
 }
 #[test]
 fn unknown_attributes_and_misplaced_content_use_the_specific_codes() {
@@ -284,4 +290,31 @@ fn terminating_messages_use_their_error_code() {
     assert_eq!(run(r#"error-code="Q{{urn:x}}y""#), "Q{urn:x}y");
     // A value that is not a QName reverts to the default code.
     assert_eq!(run(r#"error-code="1bad""#), "XTMM9000");
+}
+
+#[test]
+fn old_versions_run_in_backwards_compatible_mode_and_unknown_elements_are_errors() {
+    let run = |version: &str, body: &str| {
+        Stylesheet::compile(&format!(
+            r#"<xsl:stylesheet version="{version}" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output method="text"/><xsl:template match="/">{body}</xsl:template></xsl:stylesheet>"#
+        ))
+        .and_then(|s| s.transform("<r/>"))
+    };
+    assert_eq!(
+        run("0.5", r#"<xsl:value-of select="1 to 3"/>"#).unwrap(),
+        "1"
+    );
+    assert_eq!(
+        run("-29", r#"<xsl:value-of select="1 to 3"/>"#).unwrap(),
+        "1"
+    );
+    // A name XSLT does not define is an invalid element, not an unsupported feature.
+    assert_eq!(
+        run("3.0", "<xsl:exciting-new-feature/>").unwrap_err().code,
+        "XTSE0010"
+    );
+    assert_eq!(
+        run("0.5", "<xsl:exciting-new-feature/>").unwrap_err().code,
+        "XTSE0010"
+    );
 }
