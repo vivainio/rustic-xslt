@@ -603,3 +603,34 @@ fn package_version_ranges_accept_lists_and_intervals() {
         assert_eq!(code(broken), Some("XTSE0020".into()), "{broken}");
     }
 }
+
+#[test]
+fn overriding_template_rules_must_name_a_mode() {
+    for (attrs, expected) in [
+        (r##"match="a" mode="#all""##, "XTSE3440"),
+        (r##"match="a" mode="#unnamed""##, "XTSE3440"),
+        (r##"match="a" mode="#default""##, "XTSE3440"),
+        (r#"match="a""#, "XTSE3440"),
+        (r#"match="a" mode="m""#, ""),
+        (r#"name="t""#, ""),
+    ] {
+        let body = format!(
+            r#"<xsl:use-package name="urn:base"><xsl:override><xsl:template {attrs}/></xsl:override></xsl:use-package>"#
+        );
+        let code = Stylesheet::compile_with_resolver(
+            &format!(
+                r#"<xsl:package name="urn:main" version="3.0" declared-modes="no" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">{body}</xsl:package>"#
+            ),
+            &package_module,
+        )
+        .err()
+        .map(|e| e.code)
+        .unwrap_or_default();
+        // Only the mode rule is under test: later override checks may still object.
+        assert_eq!(
+            code == "XTSE3440",
+            expected == "XTSE3440",
+            "{attrs}: {code}"
+        );
+    }
+}

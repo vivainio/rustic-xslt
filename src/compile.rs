@@ -5954,6 +5954,23 @@ fn check_override_content(over: Node<'_, '_>) -> Result<(), Diagnostic> {
                 "xsl:override may contain only xsl:template, xsl:function, xsl:variable, xsl:param and xsl:attribute-set",
             ));
         }
+        if c.tag_name().name() == "template" && c.attribute("match").is_some() {
+            // An overriding template rule must name a (non-unnamed) mode explicitly.
+            let unnamed_default = default_mode(c)?.is_empty();
+            let invalid = match c.attribute("mode") {
+                None => unnamed_default,
+                Some(modes) => modes.split_whitespace().any(|mode| {
+                    matches!(mode, "#all" | "#unnamed") || mode == "#default" && unnamed_default
+                }),
+            };
+            if invalid {
+                return Err(static_error(
+                    c,
+                    "XTSE3440",
+                    "a template rule in xsl:override must name a mode other than #all and the unnamed mode",
+                ));
+            }
+        }
     }
     Ok(())
 }
