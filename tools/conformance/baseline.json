@@ -9332,6 +9332,10 @@
     ],
     [
       "format-number",
+      "format-number-046"
+    ],
+    [
+      "format-number",
       "format-number-049"
     ],
     [
@@ -9353,6 +9357,10 @@
     [
       "format-number",
       "format-number-058"
+    ],
+    [
+      "format-number",
+      "format-number-059"
     ],
     [
       "format-number",
@@ -10073,6 +10081,10 @@
     [
       "higher-order-functions",
       "higher-order-functions-076"
+    ],
+    [
+      "import",
+      "import-0001"
     ],
     [
       "import",
