@@ -3492,6 +3492,14 @@
     ],
     [
       "bug",
+      "bug-1202"
+    ],
+    [
+      "bug",
+      "bug-1203"
+    ],
+    [
+      "bug",
       "bug-1301"
     ],
     [
@@ -3593,6 +3601,10 @@
     [
       "bug",
       "bug-3102"
+    ],
+    [
+      "bug",
+      "bug-3201"
     ],
     [
       "bug",
@@ -5889,6 +5901,74 @@
     [
       "deep-equal",
       "deep-equal-002"
+    ],
+    [
+      "disable-output-escaping",
+      "doe-0176"
+    ],
+    [
+      "disable-output-escaping",
+      "doe-0176a"
+    ],
+    [
+      "disable-output-escaping",
+      "doe-0176b"
+    ],
+    [
+      "disable-output-escaping",
+      "doe-0176c"
+    ],
+    [
+      "disable-output-escaping",
+      "doe-0176d"
+    ],
+    [
+      "disable-output-escaping",
+      "doe-0176e"
+    ],
+    [
+      "disable-output-escaping",
+      "doe-0176f"
+    ],
+    [
+      "disable-output-escaping",
+      "doe-0184"
+    ],
+    [
+      "disable-output-escaping",
+      "doe-0201"
+    ],
+    [
+      "disable-output-escaping",
+      "doe-0401"
+    ],
+    [
+      "disable-output-escaping",
+      "doe-0403"
+    ],
+    [
+      "disable-output-escaping",
+      "doe-0404"
+    ],
+    [
+      "disable-output-escaping",
+      "doe-0405"
+    ],
+    [
+      "disable-output-escaping",
+      "doe-0406"
+    ],
+    [
+      "disable-output-escaping",
+      "doe-0407"
+    ],
+    [
+      "disable-output-escaping",
+      "doe-0408"
+    ],
+    [
+      "disable-output-escaping",
+      "doe-0409"
     ],
     [
       "document",
