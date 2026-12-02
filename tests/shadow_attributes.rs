@@ -46,3 +46,30 @@ fn shadow_attributes_may_only_use_static_variables() {
     let error = Stylesheet::compile(&source).err().unwrap();
     assert!(error.code.starts_with("XPST") || error.code.starts_with("XTSE"));
 }
+
+#[test]
+fn a_shadow_attribute_on_the_root_replaces_the_plain_attribute() {
+    // Both attributes name the package version; the shadow one wins, so there is no duplicate.
+    let source = r#"<xsl:package xmlns:xsl="http://www.w3.org/1999/XSL/Transform" name="urn:x"
+        package-version="3.0" _package-version="4.0" version="3.0">
+      <xsl:output method="text"/>
+      <xsl:template name="xsl:initial-template" visibility="public">ok</xsl:template>
+    </xsl:package>"#;
+    let options = rust_xslt::TransformOptions {
+        initial_template: Some("Q{http://www.w3.org/1999/XSL/Transform}initial-template".into()),
+        ..Default::default()
+    };
+    assert_eq!(
+        Stylesheet::compile(source)
+            .unwrap()
+            .transform_with_options("<r/>", &options)
+            .unwrap(),
+        "ok"
+    );
+    // The shadow value is validated like the plain one.
+    let bad = source.replace(r#"_package-version="4.0""#, r#"_package-version="4..0""#);
+    assert_eq!(
+        Stylesheet::compile(&bad).err().map(|e| e.code),
+        Some("XTSE0020".into())
+    );
+}

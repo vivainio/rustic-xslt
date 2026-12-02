@@ -1032,6 +1032,45 @@ fn static_eval(n: Node<'_, '_>, parsed: &Expr) -> Result<xpath::Value<'static>, 
 /// compile time. They are evaluated in document order against the static parameters and
 /// variables declared so far, then written back into the source text so the ordinary
 /// attribute readers see them.
+/// Evaluate the shadow attributes of one XSLT element into source edits: `_name="{avt}"` becomes
+/// `name="value"`, replacing any plain attribute of the same name. Returns a replaced `select`.
+fn collect_shadows(
+    element: Node<'_, '_>,
+    edits: &mut Vec<(std::ops::Range<usize>, String)>,
+) -> Result<Option<String>, Diagnostic> {
+    let mut replaced_select = None;
+    if element.tag_name().namespace() != Some(XSL) {
+        return Ok(None);
+    }
+    for attribute in element.attributes() {
+        let name = attribute.name();
+        if attribute.namespace().is_some() || !name.starts_with('_') || name.len() < 2 {
+            continue;
+        }
+        let mut value = String::new();
+        for part in xpath::with_static_context(|| avt(element, attribute.value()))? {
+            let result = static_eval(element, &part)?;
+            let text = crate::string_functions::string(&result, false, false)?;
+            value.push_str(&text);
+        }
+        if &name[1..] == "select" {
+            replaced_select = Some(value.clone());
+        }
+        let escaped = value
+            .replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('"', "&quot;");
+        // The shadow attribute wins over a plain attribute of the same name.
+        if let Some(plain) = element
+            .attributes()
+            .find(|a| a.namespace().is_none() && a.name() == &name[1..])
+        {
+            edits.push((plain.range(), String::new()));
+        }
+        edits.push((attribute.range(), format!("{}=\"{escaped}\"", &name[1..])));
+    }
+    Ok(replaced_select)
+}
 #[inline(never)]
 fn expand_shadow_attributes(source: &str) -> Result<std::borrow::Cow<'_, str>, Diagnostic> {
     let candidate = source
@@ -1047,31 +1086,14 @@ fn expand_shadow_attributes(source: &str) -> Result<std::borrow::Cow<'_, str>, D
         return Ok(source.into());
     }
     let mut edits: Vec<(std::ops::Range<usize>, String)> = vec![];
+    // The root element can carry shadow attributes too (for example `_package-version`).
+    collect_shadows(root, &mut edits)?;
     for top in root.children().filter(|c| c.is_element()) {
         let mut replaced_select = None;
         for element in top.descendants().filter(|d| d.is_element()) {
-            if element.tag_name().namespace() != Some(XSL) {
-                continue;
-            }
-            for attribute in element.attributes() {
-                let name = attribute.name();
-                if attribute.namespace().is_some() || !name.starts_with('_') || name.len() < 2 {
-                    continue;
-                }
-                let mut value = String::new();
-                for part in xpath::with_static_context(|| avt(element, attribute.value()))? {
-                    let result = static_eval(element, &part)?;
-                    let text = crate::string_functions::string(&result, false, false)?;
-                    value.push_str(&text);
-                }
-                if element == top && &name[1..] == "select" {
-                    replaced_select = Some(value.clone());
-                }
-                let escaped = value
-                    .replace('&', "&amp;")
-                    .replace('<', "&lt;")
-                    .replace('"', "&quot;");
-                edits.push((attribute.range(), format!("{}=\"{escaped}\"", &name[1..])));
+            let select = collect_shadows(element, &mut edits)?;
+            if element == top {
+                replaced_select = select;
             }
         }
         // A static parameter or variable becomes visible to the declarations after it.

@@ -315,6 +315,11 @@ def dependencies(node):
         elif kind == "feature" and value in {"streaming", "schema_aware", "schemaImport", "schemaValidation", "schemaAware", "static_typing", "staticTyping", "streaming-fallback"}:
             if positive:
                 raise ProfileExcluded(f"optional processor profile: {value}")
+        elif kind == "package_version_resolution":
+            # The driver resolves a version range to the highest matching version.
+            supported = value in {"highest_version", "unspecified"}
+            if supported != positive:
+                raise ProfileExcluded(f"package version resolution: {value}, satisfied={positive}")
         elif kind == "unicode-version":
             # Run these cases and report the real outcome; no version is excluded.
             pass
