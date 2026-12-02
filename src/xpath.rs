@@ -1115,6 +1115,27 @@ impl Parser {
         &mut self,
         cast_like: bool,
     ) -> Result<crate::seqtype::SequenceType, Diagnostic> {
+        if self.peek() == &Token::Symbol("(".into()) {
+            // A parenthesized item type, which takes its own occurrence indicator.
+            self.next();
+            let mut inner = self.sequence_type(cast_like)?;
+            self.expect(")")?;
+            let occurrences: &[&str] = if cast_like { &["?"] } else { &["?", "*", "+"] };
+            for suffix in occurrences {
+                if self.eat(suffix) {
+                    if (inner.min, inner.max) != (1, 1) {
+                        return Err(syntax("invalid occurrence indicator"));
+                    }
+                    (inner.min, inner.max) = match *suffix {
+                        "?" => (0, 1),
+                        "*" => (0, usize::MAX),
+                        _ => (1, usize::MAX),
+                    };
+                    break;
+                }
+            }
+            return Ok(inner);
+        }
         let Token::Name(mut name) = self.next() else {
             return Err(syntax("expected a sequence type"));
         };

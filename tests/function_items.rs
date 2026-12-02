@@ -223,3 +223,44 @@ fn partial_application_apply_and_function_name() {
         assert!(run(expr).is_err(), "{expr}");
     }
 }
+
+fn check(cases: &[(&str, &str)]) {
+    for (expr, expected) in cases {
+        assert_eq!(run(expr).unwrap(), *expected, "{expr}");
+    }
+}
+#[test]
+fn typed_function_types_check_the_arity_and_parse_their_result_type() {
+    let f = "function($s as xs:string) as xs:string { $s }";
+    check(&[
+        (
+            &format!("({f}) instance of function(xs:string) as xs:string"),
+            "true",
+        ),
+        (
+            &format!("({f}) instance of function(xs:string, xs:string) as xs:string"),
+            "false",
+        ),
+        (&format!("({f}) instance of function(*)"), "true"),
+        // A trailing quantifier in the result type belongs to the result, not the function type.
+        (
+            &format!("({f}) instance of function(xs:string) as xs:string*"),
+            "true",
+        ),
+        // A parenthesized function type takes its own occurrence indicator.
+        (
+            &format!("({f}) instance of (function(xs:string) as xs:string)?"),
+            "true",
+        ),
+        (
+            "empty(()) and (() instance of (function(xs:string) as xs:string)*)",
+            "true",
+        ),
+        (
+            &format!(
+                "count(({f}, {f})) = 2 and (({f}, {f}) instance of (function(xs:string) as xs:string)+)"
+            ),
+            "true",
+        ),
+    ]);
+}

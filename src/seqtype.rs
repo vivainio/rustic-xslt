@@ -124,6 +124,23 @@ fn strip_comments(source: &str) -> std::borrow::Cow<'_, str> {
     }
     out.into()
 }
+/// The index of the parenthesis that closes the one at the start of `text`.
+fn closing_parenthesis(text: &str) -> Option<usize> {
+    let mut depth = 0usize;
+    for (index, c) in text.char_indices() {
+        match c {
+            '(' => depth += 1,
+            ')' => {
+                depth = depth.checked_sub(1)?;
+                if depth == 0 {
+                    return Some(index);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
 /// A short description of an item for diagnostics.
 fn item_label(item: &Item<'_>) -> String {
     match item {
@@ -152,10 +169,54 @@ fn item_label(item: &Item<'_>) -> String {
     }
 }
 impl SequenceType {
+    /// Types whose own text contains a quantifier or `as`: a parenthesized item type with an
+    /// occurrence indicator, and `function(A, B) as R`. Other types are handled by `parse`.
+    fn parse_compound(
+        source: &str,
+        namespaces: &BTreeMap<String, String>,
+    ) -> Result<Option<Self>, Diagnostic> {
+        if source.starts_with('(')
+            && let Some(close) = closing_parenthesis(source)
+            && matches!(&source[close + 1..], "" | "?" | "*" | "+")
+        {
+            let mut inner = Self::parse(&source[1..close], namespaces)?;
+            let (min, max) = match &source[close + 1..] {
+                "?" => (0, 1),
+                "*" => (0, usize::MAX),
+                "+" => (1, usize::MAX),
+                _ => return Ok(Some(inner)),
+            };
+            if (inner.min, inner.max) != (1, 1) {
+                return Err(Diagnostic::new(
+                    "XPST0003",
+                    "invalid sequence type",
+                    "compile",
+                ));
+            }
+            inner.min = min;
+            inner.max = max;
+            return Ok(Some(inner));
+        }
+        if source.starts_with("function(")
+            && let Some(close) = closing_parenthesis(&source[8..]).map(|i| i + 8)
+            && let Some(result) = source[close + 1..].trim_start().strip_prefix("as ")
+        {
+            // The result type must itself be a valid type; only the arity is enforced.
+            Self::parse(result, namespaces)?;
+            let mut declared = Self::parse(&source[..=close], namespaces)?;
+            declared.min = 1;
+            declared.max = 1;
+            return Ok(Some(declared));
+        }
+        Ok(None)
+    }
     pub fn parse(source: &str, namespaces: &BTreeMap<String, String>) -> Result<Self, Diagnostic> {
         let uncommented = strip_comments(source);
         let tight = tighten_parentheses(uncommented.trim());
         let source = tight.as_str();
+        if let Some(parsed) = Self::parse_compound(source, namespaces)? {
+            return Ok(parsed);
+        }
         let mut base = source;
         let (min, max) = match source.chars().last() {
             Some('?') => {
