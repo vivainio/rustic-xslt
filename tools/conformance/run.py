@@ -390,6 +390,13 @@ def preflight(assertion):
         if "uri" not in assertion.attrib or len(assertion) != 1:
             raise HarnessError("assert-result-document requires a URI and exactly one assertion")
         preflight(assertion[0])
+    elif kind == "assert-message":
+        # Only a single string-value check on a message is understood; anything else would
+        # need messages as XDM nodes.
+        check_attrs(assertion, [])
+        if len(assertion) != 1 or tag(assertion[0]) != "assert-string-value":
+            raise HarnessError("assert-message supports only one assert-string-value")
+        preflight(assertion[0])
     elif kind in {"all-of", "any-of", "not"}:
         if not len(assertion):
             raise HarnessError(f"empty {kind}")
@@ -428,6 +435,17 @@ def assertion(a, response, base, driver=None):
             return False, "unexpected error in negated assertion"
         ok, reason = assertion(a[0], response, base, driver)
         return not ok, "negated assertion: " + reason
+    if kind == "assert-message":
+        # Some message the stylesheet emitted must satisfy the nested assertion.
+        messages = response.get("messages", [])
+        details = []
+        for message in messages:
+            nested = {"output": message, "method": "text", "diagnostics": [], "documents": {}}
+            ok, reason = assertion(a[0], nested, base, driver)
+            if ok:
+                return True, ""
+            details.append(reason)
+        return False, f"no message matched; got {len(messages)} message(s): " + "; ".join(details)
     errors = response.get("diagnostics", [])
     if kind in {"error", "assert-serialization-error"}:
         codes = a.get("code", "").split()
