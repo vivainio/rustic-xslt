@@ -268,3 +268,13 @@ fn large_maps_stay_fast_and_keys_follow_same_key_equality() {
         ),
     ]);
 }
+
+#[test]
+fn simple_content_atomizes_arrays_into_their_members() {
+    let sheet = r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output method="text"/><xsl:template match="/"><xsl:value-of select="[(1, 2), 'A']"/>|<xsl:value-of select="[1, [2, 3]]" separator="-"/></xsl:template></xsl:stylesheet>"#;
+    let out = rust_xslt::Stylesheet::compile(sheet)
+        .unwrap()
+        .transform("<d/>")
+        .unwrap();
+    assert_eq!(out, "1 2 A|1-2-3");
+}

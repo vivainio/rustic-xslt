@@ -528,6 +528,11 @@ pub(crate) fn simple_string(
     max: usize,
     backwards: bool,
 ) -> Result<String, Diagnostic> {
+    if value.iter().any(|item| matches!(item, Item::Array(_))) {
+        // Atomization replaces an array by its members' atoms.
+        let flat = flatten_arrays(value.to_vec())?;
+        return simple_string(&flat, separator, max, backwards);
+    }
     let mut parts: Vec<String> = vec![];
     let mut previous_text = false;
     let mut bytes = 0usize;
