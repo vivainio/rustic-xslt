@@ -10088,6 +10088,10 @@
     ],
     [
       "import",
+      "import-0002"
+    ],
+    [
+      "import",
       "import-0101"
     ],
     [
@@ -16405,6 +16409,10 @@
     [
       "package",
       "package-014"
+    ],
+    [
+      "package",
+      "package-015"
     ],
     [
       "package",
@@ -24184,6 +24192,14 @@
     ],
     [
       "static",
+      "static-022"
+    ],
+    [
+      "static",
+      "static-024"
+    ],
+    [
+      "static",
       "static-026"
     ],
     [
@@ -25689,6 +25705,10 @@
     [
       "use-when",
       "use-when-0133"
+    ],
+    [
+      "use-when",
+      "use-when-0134"
     ],
     [
       "use-when",
