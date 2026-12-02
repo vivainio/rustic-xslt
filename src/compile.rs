@@ -3380,6 +3380,16 @@ fn imports_of(
             // Packages are requested from the resolver by name and version range.
             attrs(n, &["name", "package-version"])?;
             let name = required(n, "name")?;
+            if let Some(range) = n.attribute("package-version")
+                && !valid_package_version(range.trim(), true)
+            {
+                // A range nothing can satisfy matches no package.
+                return Err(static_error(
+                    n,
+                    "XTSE3000",
+                    format!("invalid package-version range: {range}"),
+                ));
+            }
             package_key = format!(
                 "package:{}@{}",
                 name.trim(),
@@ -3547,6 +3557,7 @@ fn declarations(
                         }
                         "override" => {
                             attrs(c, &[])?;
+                            check_override_content(c)?;
                             declarations(
                                 c,
                                 &mut Declarations {
@@ -4805,6 +4816,58 @@ fn template_context_item(
     Ok(Some(Box::new(ContextItem { ty, usage })))
 }
 
+/// Is this a valid `package-version`: digits separated by dots, optionally followed by `-` and an
+/// NCName? A `use-package` version range may also use `*` for a component and end in `+`.
+fn valid_package_version(version: &str, range: bool) -> bool {
+    if range && version == "*" {
+        return true;
+    }
+    let (numbers, suffix) = match version.split_once('-') {
+        Some((numbers, suffix)) => (numbers, Some(suffix)),
+        None => (version, None),
+    };
+    let numbers = if range {
+        numbers.strip_suffix('+').unwrap_or(numbers)
+    } else {
+        numbers
+    };
+    let parts: Vec<&str> = numbers.split('.').collect();
+    let numeric = |part: &str| !part.is_empty() && part.chars().all(|c| c.is_ascii_digit());
+    parts
+        .iter()
+        .enumerate()
+        .all(|(i, part)| numeric(part) || (range && *part == "*" && i == parts.len() - 1))
+        && suffix.is_none_or(crate::qname::xml_ncname)
+}
+/// `xsl:override` may contain only overriding templates, functions, variables, parameters and
+/// attribute sets; modes, keys, accumulators and the like cannot be overridden.
+fn check_override_content(over: Node<'_, '_>) -> Result<(), Diagnostic> {
+    for c in over.children() {
+        if c.is_text() && !xml_space(c.text().unwrap_or_default()) {
+            return Err(static_error(
+                c,
+                "XTSE0010",
+                "text is not allowed in xsl:override",
+            ));
+        }
+        if !c.is_element() {
+            continue;
+        }
+        let allowed = c.tag_name().namespace() == Some(XSL)
+            && matches!(
+                c.tag_name().name(),
+                "template" | "function" | "variable" | "param" | "attribute-set"
+            );
+        if !allowed {
+            return Err(static_error(
+                c,
+                "XTSE0010",
+                "xsl:override may contain only xsl:template, xsl:function, xsl:variable, xsl:param and xsl:attribute-set",
+            ));
+        }
+    }
+    Ok(())
+}
 fn module_version<'a>(root: Node<'a, '_>) -> Result<&'a str, Diagnostic> {
     let version = if root.tag_name().namespace() != Some(XSL) {
         root.attribute((XSL, "version")).ok_or_else(|| {
@@ -4839,6 +4902,15 @@ fn module_version<'a>(root: Node<'a, '_>) -> Result<&'a str, Diagnostic> {
                     "id",
                 ],
             )?;
+            if let Some(version) = root.attribute("package-version")
+                && !valid_package_version(version.trim(), false)
+            {
+                return Err(static_error(
+                    root,
+                    "XTSE0020",
+                    format!("invalid package-version: {version}"),
+                ));
+            }
         } else {
             attrs(root, &["version"])?;
         }

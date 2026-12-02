@@ -145,3 +145,60 @@ fn a_missing_package_and_a_non_public_initial_template_are_errors() {
     };
     assert_eq!(run_package(private, options).unwrap_err().code, "XTDE0040");
 }
+
+fn package_error(attrs: &str, body: &str) -> String {
+    match Stylesheet::compile_with_resolver(
+        &format!(
+            r#"<xsl:package name="urn:main" version="3.0" {attrs} xmlns:xsl="http://www.w3.org/1999/XSL/Transform">{body}</xsl:package>"#
+        ),
+        &package_module,
+    ) {
+        Ok(_) => panic!("expected a static error"),
+        Err(error) => error.code,
+    }
+}
+
+#[test]
+fn package_versions_are_validated() {
+    for version in ["1.", "34..99", "-5", "34E9", "", "invalid"] {
+        assert_eq!(
+            package_error(&format!(r#"package-version="{version}""#), ""),
+            "XTSE0020",
+            "{version}"
+        );
+    }
+    for version in ["1", "1.0.0", "1.0-alpha", "42.3.0"] {
+        assert!(
+            Stylesheet::compile_with_resolver(
+                &format!(
+                    r#"<xsl:package name="urn:main" version="3.0" package-version="{version}" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"/>"#
+                ),
+                &package_module
+            )
+            .is_ok(),
+            "{version}"
+        );
+    }
+    // A version range nothing can satisfy matches no package.
+    assert_eq!(
+        package_error(
+            "",
+            r#"<xsl:use-package name="urn:base" package-version="'1.0.0'"/>"#
+        ),
+        "XTSE3000"
+    );
+}
+#[test]
+fn override_may_contain_only_overriding_declarations() {
+    for content in [
+        "text",
+        "<lre/>",
+        r#"<xsl:key name="k" match="x" use="."/>"#,
+        r#"<xsl:mode name="m"/>"#,
+    ] {
+        let body = format!(
+            r#"<xsl:use-package name="urn:base"><xsl:override>{content}</xsl:override></xsl:use-package>"#
+        );
+        assert_eq!(package_error("", &body), "XTSE0010", "{content}");
+    }
+}
