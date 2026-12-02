@@ -7020,6 +7020,10 @@
     ],
     [
       "error",
+      "error-0090n"
+    ],
+    [
+      "error",
       "error-0110a"
     ],
     [
@@ -17959,6 +17963,10 @@
       "package-version-910"
     ],
     [
+      "package-version",
+      "package-version-911"
+    ],
+    [
       "param",
       "param-0101"
     ],
@@ -27397,6 +27405,26 @@
     [
       "use-when",
       "use-when-0411"
+    ],
+    [
+      "use-when",
+      "use-when-0412"
+    ],
+    [
+      "use-when",
+      "use-when-0413"
+    ],
+    [
+      "use-when",
+      "use-when-0414"
+    ],
+    [
+      "use-when",
+      "use-when-0415"
+    ],
+    [
+      "use-when",
+      "use-when-0416"
     ],
     [
       "use-when",
