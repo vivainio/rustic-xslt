@@ -355,6 +355,8 @@ pub(crate) struct UserFunction {
     pub body: UserFunctionBody,
     pub result: Option<crate::seqtype::SequenceType>,
     pub dynamic_visible: bool,
+    /// Declared with `visibility="abstract"` and not overridden: it cannot be called.
+    pub is_abstract: bool,
 }
 #[derive(Debug)]
 pub(crate) enum UserFunctionBody {
@@ -1829,6 +1831,17 @@ thread_local! {
     static XPATH_ONLY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 thread_local! {
+    /// Globals whose evaluation failed because they depend on an abstract component.
+    static DEFERRED_GLOBALS: std::cell::RefCell<std::collections::BTreeSet<String>> =
+        const { std::cell::RefCell::new(std::collections::BTreeSet::new()) };
+}
+pub(crate) fn clear_deferred_globals() {
+    DEFERRED_GLOBALS.with(|deferred| deferred.borrow_mut().clear());
+}
+pub(crate) fn defer_global(name: &str) {
+    DEFERRED_GLOBALS.with(|deferred| deferred.borrow_mut().insert(name.to_owned()));
+}
+thread_local! {
     static STATIC_CONTEXT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 /// Parse a static expression (shadow attribute, static variable, `use-when`): functions that
@@ -2293,10 +2306,23 @@ pub(crate) fn eval<'a>(
     let result = match e {
         Expr::String(s) => vec![Item::String(s.clone())],
         Expr::Number(n) => vec![Item::Number(n.clone())],
-        Expr::Variable(n) => vars
-            .get(n)
-            .cloned()
-            .ok_or_else(|| err("XPST0008", format!("unknown variable: {n}")))?,
+        Expr::Variable(n) => vars.get(n).cloned().ok_or_else(|| {
+            // An abstract variable that was never overridden has no value to read, nor does a
+            // global that depends on one.
+            if DEFERRED_GLOBALS.with(|deferred| deferred.borrow().contains(n))
+                || vars
+                    .runtime
+                    .as_ref()
+                    .is_some_and(|runtime| runtime.sheet.abstract_globals.contains(n))
+            {
+                err(
+                    "XTDE3052",
+                    format!("the abstract variable {n} was not overridden"),
+                )
+            } else {
+                err("XPST0008", format!("unknown variable: {n}"))
+            }
+        })?,
         Expr::For(name, select, body) => {
             let selected = eval(select, focus, vars, budget, depth + 1, backwards)?;
             let mut result = vec![];
@@ -4842,6 +4868,12 @@ fn call_user_function_inner<'a>(
                 format!("unknown function: {name}#{}", args.len()),
             )
         })?;
+    if function.is_abstract {
+        return Err(err(
+            "XTDE3052",
+            format!("the abstract function {name} was not overridden"),
+        ));
+    }
     let mut scope: Variables<'a> = vars
         .iter()
         .filter_map(|(k, v)| {

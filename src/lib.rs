@@ -207,6 +207,8 @@ pub struct Stylesheet {
     xpath_only: bool,
     /// The principal module was an `xsl:package`: only public components can be entry points.
     package: bool,
+    /// Global variables declared abstract; referencing one that was not overridden is XTDE3052.
+    abstract_globals: std::collections::BTreeSet<String>,
     version: u8,
     default_mode: String,
     modes: std::collections::BTreeMap<String, mode::Mode>,

@@ -242,3 +242,42 @@ fn packages_must_declare_the_modes_they_use() {
         .is_ok()
     );
 }
+
+fn run_with_initial(body: &str) -> Result<String, Diagnostic> {
+    run_package(
+        body,
+        rust_xslt::TransformOptions {
+            initial_template: Some("main".into()),
+            ..Default::default()
+        },
+    )
+}
+
+#[test]
+fn abstract_components_fail_only_when_used() {
+    let declarations = r#"<xsl:mode on-no-match="deep-skip"/>
+        <xsl:template name="t" visibility="abstract"/>
+        <xsl:function name="f:f" xmlns:f="urn:f" visibility="abstract" as="xs:integer" xmlns:xs="http://www.w3.org/2001/XMLSchema"><xsl:param name="p"/></xsl:function>
+        <xsl:variable name="v" visibility="abstract" as="xs:integer" xmlns:xs="http://www.w3.org/2001/XMLSchema"/>
+        <xsl:variable name="dependent" select="$v + 1"/>"#;
+    // Declaring and not using them is fine, even though a global depends on an abstract one.
+    let quiet = run_with_initial(&format!(
+        r#"{declarations}<xsl:template name="main" visibility="public">ok</xsl:template>"#
+    ));
+    assert!(quiet.is_ok(), "{quiet:?}");
+    for use_it in [
+        r#"<xsl:call-template name="t"/>"#,
+        r#"<xsl:value-of select="f:f(1)" xmlns:f="urn:f"/>"#,
+        r#"<xsl:value-of select="$v"/>"#,
+        r#"<xsl:value-of select="$dependent"/>"#,
+    ] {
+        let body = format!(
+            r#"{declarations}<xsl:template name="main" visibility="public">{use_it}</xsl:template>"#
+        );
+        assert_eq!(
+            run_with_initial(&body).unwrap_err().code,
+            "XTDE3052",
+            "{use_it}"
+        );
+    }
+}

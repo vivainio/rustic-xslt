@@ -1272,6 +1272,7 @@ fn execute<'a>(
             globals.insert(key, document);
         }
     }
+    xpath::clear_deferred_globals();
     let mut pending: Vec<_> = sheet.globals.iter().collect();
     while !pending.is_empty() {
         let before = pending.len();
@@ -1371,6 +1372,8 @@ fn execute<'a>(
                     globals.insert(b.name.clone(), v);
                 }
                 Err(e) if e.code == "XPST0008" => remaining.push(b),
+                // Depends on an abstract component: an error only if something reads it.
+                Err(e) if e.code == "XTDE3052" => xpath::defer_global(&b.name),
                 Err(e) => return Err(e),
             }
         }
@@ -3624,6 +3627,13 @@ fn run_tasks_with_conditionals<'a>(
                                     "run",
                                 )
                             })?;
+                        if t.visibility == "abstract" {
+                            return Err(Diagnostic::new(
+                                "XTDE3052",
+                                format!("the abstract template {name} was not overridden"),
+                                "run",
+                            ));
+                        }
                         tasks.push(Task::Arguments(
                             t,
                             params,

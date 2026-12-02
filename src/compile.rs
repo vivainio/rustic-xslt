@@ -3745,6 +3745,8 @@ fn declarations(
             "param" | "variable" => {
                 let mut b = binding(n, n.tag_name().name() == "param", 0)?;
                 register_static(n, &mut b)?;
+                let is_abstract = n.tag_name().name() == "variable"
+                    && n.attribute("visibility").map(str::trim) == Some("abstract");
                 match global_precedence.get(&b.name) {
                     Some(existing) if *existing == precedence => {
                         return Err(static_error(n, "XTSE0630", "duplicate global binding"));
@@ -3753,7 +3755,12 @@ fn declarations(
                     None => {}
                 }
                 global_precedence.insert(b.name.clone(), precedence);
-                sheet.globals.push(b);
+                if is_abstract {
+                    // No value until a using package overrides it.
+                    sheet.abstract_globals.insert(b.name.clone());
+                } else {
+                    sheet.globals.push(b);
+                }
             }
             "template" => {
                 attrs(
@@ -4507,6 +4514,7 @@ fn declarations(
                         body: function_body,
                         result,
                         dynamic_visible,
+                        is_abstract: n.attribute("visibility").map(str::trim) == Some("abstract"),
                     },
                 );
             }
@@ -5033,6 +5041,7 @@ fn compile_inner(source: &str, resolver: Option<Resolver<'_>>) -> Result<Stylesh
         keys: Default::default(),
         xpath_only: xpath::xpath_only_profile(),
         package: root.tag_name().namespace() == Some(XSL) && root.tag_name().name() == "package",
+        abstract_globals: Default::default(),
         attribute_sets: BTreeMap::new(),
         decimal_formats: Default::default(),
         document_uris: vec![],
@@ -5720,7 +5729,12 @@ fn validate(sheet: &Stylesheet) -> Result<(), Diagnostic> {
         }
         Ok(())
     }
-    let globals: Scope = sheet.globals.iter().map(|b| b.name.clone()).collect();
+    let globals: Scope = sheet
+        .globals
+        .iter()
+        .map(|b| b.name.clone())
+        .chain(sheet.abstract_globals.iter().cloned())
+        .collect();
     for (name, set) in &sheet.attribute_sets {
         let mut pending: Vec<&String> = set.uses.iter().collect();
         let mut seen = BTreeSet::new();
