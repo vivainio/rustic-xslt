@@ -1506,10 +1506,18 @@ fn compile_merge(n: Node<'_, '_>, depth: usize) -> Result<Instruction, Diagnosti
                     "xsl:merge-source may contain only xsl:merge-key",
                 ));
             }
-            empty(c)?;
             // Numeric keys are converted so integers and untyped values group together; other
             // keys keep their types (untyped values already compare as strings when grouping).
-            let key = expr(c, required(c, "select")?)?;
+            // A key may also be a sequence constructor instead of a select attribute.
+            let has_content = c
+                .children()
+                .any(|n| n.is_element() || n.is_text() && !xml_space(n.text().unwrap_or_default()));
+            let key = if c.attribute("select").is_none() && has_content {
+                context_function_call(body(c, 1, false)?)
+            } else {
+                empty(c)?;
+                expr(c, required(c, "select")?)?
+            };
             keys.push(match c.attribute("data-type").map(str::trim) {
                 Some("number") => Expr::Call("number".into(), vec![key]),
                 _ => key,
@@ -1574,6 +1582,58 @@ fn compile_merge(n: Node<'_, '_>, depth: usize) -> Result<Instruction, Diagnosti
         body(action, depth + 1, false)?,
     ))
 }
+thread_local! {
+    /// Functions synthesized from sort keys and keys given as sequence constructors.
+    static SORT_KEY_FUNCTIONS: std::cell::RefCell<Vec<((String, usize), xpath::UserFunction)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+/// Compile an `xsl:sort` key given as content into a one-argument function that runs the content
+/// with its argument as the context item, and return the call. The content cannot see local
+/// variables of the enclosing template, only globals.
+fn sort_key_function(c: Node<'_, '_>) -> Result<Option<Expr>, Diagnostic> {
+    let has_content = c
+        .children()
+        .any(|n| n.is_element() || n.is_text() && !xml_space(n.text().unwrap_or_default()));
+    if !has_content {
+        return Ok(None);
+    }
+    Ok(Some(context_function_call(body(c, 1, false)?)))
+}
+/// Turn a sequence constructor that needs the context item into a call of a synthesized
+/// one-argument function: `f(.)` runs the content with `.` as its context item.
+fn context_function_call(content: Vec<Instruction>) -> Expr {
+    context_function_call_with(content, &[])
+}
+/// Like `context_function_call`, with further variables passed by name as extra arguments.
+fn context_function_call_with(content: Vec<Instruction>, variables: &[&str]) -> Expr {
+    let name = SORT_KEY_FUNCTIONS
+        .with(|list| format!("Q{{urn:rust-xslt:context}}f{}", list.borrow().len()));
+    let wrapped = vec![Instruction::ForEach(
+        Expr::Variable("item".into()),
+        vec![],
+        content,
+    )];
+    let mut params: Vec<(String, Option<crate::seqtype::SequenceType>)> =
+        vec![("item".into(), None)];
+    let mut args = vec![Expr::Context];
+    for variable in variables {
+        params.push(((*variable).to_owned(), None));
+        args.push(Expr::Variable((*variable).to_owned()));
+    }
+    SORT_KEY_FUNCTIONS.with(|list| {
+        list.borrow_mut().push((
+            (name.clone(), params.len()),
+            xpath::UserFunction {
+                params,
+                body: xpath::UserFunctionBody::Constructor(wrapped),
+                result: None,
+                dynamic_visible: false,
+                is_abstract: false,
+            },
+        ));
+    });
+    Expr::Call(name, args)
+}
 /// Parse the sorting properties of an `xsl:sort` or `xsl:merge-key` element. `select`
 /// overrides the key expression when the caller has already compiled it.
 fn sort_key(
@@ -1583,7 +1643,16 @@ fn sort_key(
     allowed: &[&str],
 ) -> Result<Sort, Diagnostic> {
     attrs(c, allowed)?;
-    empty(c)?;
+    // A sort key may be given as a sequence constructor instead of a select attribute.
+    let content_key = if select.is_some() {
+        // The caller compiled the key itself (xsl:merge-key), content included.
+        None
+    } else if c.attribute("select").is_none() {
+        sort_key_function(c)?
+    } else {
+        empty(c)?;
+        None
+    };
     if c.attribute("stable").is_some() && !first {
         return Err(static_error(
             c,
@@ -1638,9 +1707,10 @@ fn sort_key(
         boolean_attribute(c, "stable", true)?;
     }
     Ok(Sort {
-        select: match select {
-            Some(select) => select,
-            None => expr(c, c.attribute("select").unwrap_or("."))?,
+        select: match (select, content_key) {
+            (Some(select), _) => select,
+            (None, Some(call)) => call,
+            (None, None) => expr(c, c.attribute("select").unwrap_or("."))?,
         },
         numeric,
         descending,
@@ -3309,17 +3379,19 @@ fn add_accumulator(
             namespaces(child),
             xslt_version(child),
         )?;
-        let select = child.attribute("select").ok_or_else(|| {
-            error(
-                child,
-                "accumulator rule sequence constructors are not implemented",
-            )
-        })?;
-        empty(child)?;
+        // The new value is `select` or, when absent, the result of the rule's content, which
+        // runs as a function of the matched node and the current `$value`.
+        let select = match child.attribute("select") {
+            Some(select) => {
+                empty(child)?;
+                expr(child, select)?
+            }
+            None => context_function_call_with(body(child, 1, false)?, &["value"]),
+        };
         rules.push(AccumulatorRule {
             branches,
             end,
-            select: expr(child, select)?,
+            select,
         });
     }
     if rules.is_empty() {
@@ -4411,7 +4483,16 @@ fn declarations(
                 }
                 let value = match (n.attribute("use"), has_content) {
                     (Some(select), false) => expr(n, select)?,
-                    (None, true) => function_expression(n, body(n, 1, false)?, false)?,
+                    (None, true) => {
+                        match function_expression(n, body(n, 1, false)?, false) {
+                            Ok(expression) => expression,
+                            // Content the expression converter cannot handle runs as a function.
+                            Err(e) if e.code == "RUST_XSLT_UNSUPPORTED" => {
+                                context_function_call(body(n, 1, false)?)
+                            }
+                            Err(e) => return Err(e),
+                        }
+                    }
                     _ => {
                         return Err(static_error(
                             n,
@@ -5692,6 +5773,7 @@ fn compile_inner(source: &str, resolver: Option<Resolver<'_>>) -> Result<Stylesh
     STATIC_VARIABLES.with(|v| v.borrow_mut().clear());
     PRESCANNED.with(|found| found.borrow_mut().clear());
     USED_MODES.with(|used| used.borrow_mut().clear());
+    SORT_KEY_FUNCTIONS.with(|list| list.borrow_mut().clear());
     EXPORTS.with(|exports| exports.borrow_mut().clear());
     LOADED_PACKAGES.with(|loaded| loaded.borrow_mut().clear());
     USE_PACKAGE_IDS.with(|ids| ids.borrow_mut().clear());
@@ -5892,6 +5974,9 @@ fn compile_inner(source: &str, resolver: Option<Resolver<'_>>) -> Result<Stylesh
     sheet.doctype = primary.doctype.clone();
     sheet.cdata_elements = primary.cdata_elements.clone();
     sheet.char_map = primary.char_map.clone();
+    for (key, function) in SORT_KEY_FUNCTIONS.with(|list| std::mem::take(&mut *list.borrow_mut())) {
+        functions.insert(key, function);
+    }
     sheet.functions = std::sync::Arc::new(functions);
     sheet.keys = std::sync::Arc::new(keys);
     sheet.attribute_sets = attribute_sets;
