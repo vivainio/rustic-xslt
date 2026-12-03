@@ -2368,6 +2368,10 @@
     ],
     [
       "axes",
+      "axes-062"
+    ],
+    [
+      "axes",
       "axes-063"
     ],
     [
@@ -2949,6 +2953,10 @@
     [
       "backwards",
       "backwards-011"
+    ],
+    [
+      "backwards",
+      "backwards-012"
     ],
     [
       "backwards",
@@ -7837,6 +7845,10 @@
     [
       "error",
       "error-1020a"
+    ],
+    [
+      "error",
+      "error-1030a"
     ],
     [
       "error",
@@ -13917,6 +13929,10 @@
     [
       "merge",
       "merge-024"
+    ],
+    [
+      "merge",
+      "merge-025"
     ],
     [
       "merge",
@@ -25500,7 +25516,15 @@
     ],
     [
       "sort",
+      "sort-013"
+    ],
+    [
+      "sort",
       "sort-014"
+    ],
+    [
+      "sort",
+      "sort-015"
     ],
     [
       "sort",
@@ -25636,6 +25660,10 @@
     ],
     [
       "sort",
+      "sort-051"
+    ],
+    [
+      "sort",
       "sort-052"
     ],
     [
@@ -25669,6 +25697,10 @@
     [
       "sort",
       "sort-061"
+    ],
+    [
+      "sort",
+      "sort-062"
     ],
     [
       "sort",
