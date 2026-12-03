@@ -190,3 +190,17 @@ fn normalization_form_normalizes_the_serialized_result() {
     assert_eq!(run("fully-normalized"), Err("SESU0011".into()));
     assert_eq!(run("ABC"), Err("SESU0011".into()));
 }
+
+#[test]
+fn xhtml5_doctype_keeps_the_element_spelling_but_html_writes_lowercase() {
+    let run = |method: &str| {
+        rust_xslt::Stylesheet::compile(&format!(
+            r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output method="{method}" html-version="5" omit-xml-declaration="yes"/><xsl:template match="/"><HtMl xmlns="http://www.w3.org/1999/xhtml"/></xsl:template></xsl:stylesheet>"#
+        ))
+        .unwrap()
+        .transform("<r/>")
+        .unwrap()
+    };
+    assert!(run("xhtml").starts_with("<!DOCTYPE HtMl>"));
+    assert!(run("html").starts_with("<!DOCTYPE html>"));
+}

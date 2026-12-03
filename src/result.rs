@@ -844,7 +844,13 @@ impl Output {
                         && (self.markup == Markup::Html
                             || element.name.uri.as_deref() == Some(XHTML));
                     if is_html {
-                        "<!DOCTYPE html>\n".to_owned()
+                        // XHTML keeps the element's own spelling; HTML always writes `html`.
+                        let name = if self.markup == Markup::Html {
+                            "html"
+                        } else {
+                            name.as_str()
+                        };
+                        format!("<!DOCTYPE {name}>\n")
                     } else {
                         String::new()
                     }
