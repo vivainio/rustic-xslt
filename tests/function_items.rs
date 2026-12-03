@@ -283,3 +283,13 @@ fn a_map_in_the_principal_result_is_a_serialization_error_but_not_inside_an_elem
         .unwrap_err();
     assert_eq!(nested.code, "XTDE0450");
 }
+
+#[test]
+fn a_function_item_can_be_called_through_the_context_item() {
+    let sheet = r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output method="text"/><xsl:template match="/"><xsl:value-of select="count((upper-case#1, lower-case#1)[.('Mike') = 'MIKE']), (upper-case#1)!.('x')" separator=" "/></xsl:template></xsl:stylesheet>"#;
+    let out = rust_xslt::Stylesheet::compile(sheet)
+        .unwrap()
+        .transform("<d/>")
+        .unwrap();
+    assert_eq!(out, "1 X");
+}

@@ -1386,6 +1386,7 @@ impl Parser {
                 _ => return Err(syntax("expected variable QName")),
             }
         } else if self.eat(".") {
+            callable = true;
             Expr::Context
         } else if self.eat("/") {
             let type_operator = matches!(self.peek(),Token::Name(n) if ["instance","treat","cast","castable"].contains(&n.as_str()))
@@ -1660,6 +1661,7 @@ impl Parser {
                 && matches!(
                     e,
                     Expr::Variable(_)
+                        | Expr::Context
                         | Expr::Sequence(_)
                         | Expr::InlineFunction(_)
                         | Expr::FunctionRef(..)
