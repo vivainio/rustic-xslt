@@ -149,3 +149,29 @@ fn mode_visibility_conflicts_and_invalid_unnamed_visibility_are_static() {
         "XTSE0020"
     );
 }
+
+#[test]
+fn package_modes_are_private_initial_modes_unless_made_public() {
+    let package = |visibility: &str| {
+        Stylesheet::compile(&format!(
+            r##"<xsl:package name="urn:p" package-version="1.0" version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" declared-modes="yes"><xsl:mode name="m" {visibility}/><xsl:template match="/" mode="m">m</xsl:template></xsl:package>"##
+        ))
+        .unwrap()
+    };
+    let opts = TransformOptions {
+        initial_mode: Some("m".into()),
+        ..Default::default()
+    };
+    assert_eq!(
+        package("")
+            .transform_with_options("<r/>", &opts)
+            .unwrap_err()
+            .code,
+        "XTDE0045"
+    );
+    assert!(
+        package(r#"visibility="public""#)
+            .transform_with_options("<r/>", &opts)
+            .is_ok()
+    );
+}

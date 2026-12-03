@@ -1500,7 +1500,11 @@ fn execute<'a>(
             .iter()
             .any(|t| t.pattern.is_some() && t.modes.contains(&initial_mode));
         if declared.is_none() && !implicit
-            || declared.is_some_and(|m| m.visibility == Some(crate::mode::Visibility::Private))
+            || declared.is_some_and(|m| match m.visibility {
+                Some(visibility) => visibility == crate::mode::Visibility::Private,
+                // A mode of a package is private unless it says otherwise.
+                None => sheet.package,
+            })
         {
             return Err(Diagnostic::new(
                 "XTDE0045",
