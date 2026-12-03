@@ -3565,12 +3565,25 @@ fn run_tasks_inner<'a>(
                         non_matching,
                     } => {
                         let value = xpath::eval(select, &focus, &env, budget, 0, sheet.backwards)?;
+                        // The select is converted as an argument of type xs:string?.
                         let input = match value.as_slice() {
                             [] => String::new(),
-                            [item] => xpath::atomize(item).string(),
+                            [item] => match xpath::atomize(item) {
+                                Item::String(text)
+                                | Item::Untyped(text)
+                                | Item::AnyUri(text)
+                                | Item::DerivedString(_, text) => text,
+                                _ => {
+                                    return Err(Diagnostic::new(
+                                        "XPTY0004",
+                                        "xsl:analyze-string requires a string",
+                                        "run",
+                                    ));
+                                }
+                            },
                             _ => {
                                 return Err(Diagnostic::new(
-                                    "XTTE1540",
+                                    "XPTY0004",
                                     "xsl:analyze-string requires a single string",
                                     "run",
                                 ));

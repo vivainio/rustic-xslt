@@ -64,3 +64,17 @@ fn templates_applied_from_a_matching_body_see_the_captured_groups() {
         .unwrap();
     assert_eq!(out, "1a;2b;|");
 }
+
+#[test]
+fn the_input_must_be_a_single_string() {
+    let code = |select: &str| {
+        run(
+            &format!(r#"<xsl:analyze-string select="{select}" regex="a"><xsl:matching-substring/></xsl:analyze-string>"#),
+            "<r/>",
+        )
+        .unwrap_err()
+        .code
+    };
+    assert_eq!(code("1"), "XPTY0004");
+    assert_eq!(code("('a', 'b')"), "XPTY0004");
+}
