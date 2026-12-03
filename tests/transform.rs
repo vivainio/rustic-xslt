@@ -43,7 +43,7 @@ fn static_default_priority_and_last_declaration() {
     let s = sheet(
         r#"<xsl:template match="/r"><a/></xsl:template><xsl:template match="r"><b/></xsl:template><xsl:template match="/r"><c/></xsl:template>"#,
     );
-    assert_eq!(transform(&s, "<r/>").unwrap(), "<c></c>");
+    assert_eq!(transform(&s, "<r/>").unwrap(), "<c/>");
 }
 #[test]
 fn budgets_stop_self_application_and_output() {
@@ -118,14 +118,14 @@ fn text_comments_are_not_output_and_pattern_whitespace_is_ignored() {
 #[test]
 fn namespaced_top_level_metadata_does_not_block_stylesheets() {
     let body = r#"<meta:description xmlns:meta="urn:metadata"><meta:detail>ignored</meta:detail></meta:description><xsl:template match="/"><out/></xsl:template>"#;
-    assert_eq!(transform(&sheet(body), "<doc/>").unwrap(), "<out></out>");
+    assert_eq!(transform(&sheet(body), "<doc/>").unwrap(), "<out/>");
     assert!(Stylesheet::compile(&sheet("<description/>")).is_err());
 }
 
 #[test]
 fn unused_extension_namespace_declarations_are_excluded_from_results() {
     let source = r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:ext="urn:extension" extension-element-prefixes="ext"><xsl:output omit-xml-declaration="yes"/><xsl:template match="/"><out/></xsl:template></xsl:stylesheet>"#;
-    assert_eq!(transform(source, "<r/>").unwrap(), "<out></out>");
+    assert_eq!(transform(source, "<r/>").unwrap(), "<out/>");
     let unbound = source.replace(
         "extension-element-prefixes=\"ext\"",
         "extension-element-prefixes=\"missing\"",
@@ -145,7 +145,7 @@ fn unused_extension_namespace_declarations_are_excluded_from_results() {
         "<out/>",
         "<ext:operation><xsl:fallback><ok/></xsl:fallback></ext:operation>",
     );
-    assert_eq!(transform(&fallback, "<r/>").unwrap(), "<ok></ok>");
+    assert_eq!(transform(&fallback, "<r/>").unwrap(), "<ok/>");
 }
 
 #[test]
@@ -153,6 +153,6 @@ fn literal_result_extension_declarations_apply_only_in_their_scope() {
     let source = r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:ext="urn:extension"><xsl:output omit-xml-declaration="yes"/><xsl:template match="/"><out xsl:extension-element-prefixes="ext"><child/></out></xsl:template></xsl:stylesheet>"#;
     assert_eq!(
         transform(source, "<r/>").unwrap(),
-        "<out><child></child></out>"
+        "<out><child/></out>"
     );
 }

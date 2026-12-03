@@ -6,7 +6,7 @@ fn run(body: &str) -> Result<rust_xslt::TransformResult, rust_xslt::Diagnostic> 
 #[test]
 fn secondary_results_are_returned_with_their_hrefs() {
     let result = run(r#"<main/><xsl:for-each select="r/i"><xsl:result-document href="out-{position()}.xml"><item><xsl:value-of select="."/></item></xsl:result-document></xsl:for-each>"#).unwrap();
-    assert_eq!(result.principal, "<main></main>");
+    assert_eq!(result.principal, "<main/>");
     let documents: Vec<(&str, &str)> = result
         .documents
         .iter()
@@ -26,7 +26,7 @@ fn result_document_methods_and_indentation_apply_per_document() {
     assert_eq!(result.principal, "");
     assert_eq!(result.documents[0].content, "hello");
     assert_eq!(result.documents[1].content, "<html><br></html>");
-    assert_eq!(result.documents[2].content, "<a>\n  <b></b>\n</a>");
+    assert_eq!(result.documents[2].content, "<a>\n  <b/>\n</a>");
     let doctype = Stylesheet::compile(
         r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output omit-xml-declaration="yes"/><xsl:template match="/"><xsl:result-document href="d.xml" doctype-public="PUB" doctype-system="SYS"><root/></xsl:result-document></xsl:template></xsl:stylesheet>"#,
     )
@@ -35,7 +35,7 @@ fn result_document_methods_and_indentation_apply_per_document() {
     .unwrap();
     assert_eq!(
         doctype.documents[0].content,
-        "<!DOCTYPE root PUBLIC \"PUB\" \"SYS\">\n<root></root>"
+        "<!DOCTYPE root PUBLIC \"PUB\" \"SYS\">\n<root/>"
     );
     let principal_doctype = Stylesheet::compile(
         r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output omit-xml-declaration="yes"/><xsl:template match="/"><xsl:result-document doctype-system="principal.dtd"><root/></xsl:result-document></xsl:template></xsl:stylesheet>"#,
@@ -45,7 +45,7 @@ fn result_document_methods_and_indentation_apply_per_document() {
     .unwrap();
     assert_eq!(
         principal_doctype,
-        "<!DOCTYPE root SYSTEM \"principal.dtd\">\n<root></root>"
+        "<!DOCTYPE root SYSTEM \"principal.dtd\">\n<root/>"
     );
 }
 #[test]
@@ -55,10 +55,10 @@ fn duplicate_hrefs_are_errors_and_missing_href_writes_to_the_principal_result() 
         "XTDE1490"
     );
     let principal = run(r#"<xsl:result-document><x/></xsl:result-document>"#).unwrap();
-    assert_eq!(principal.principal, "<x></x>");
+    assert_eq!(principal.principal, "<x/>");
     assert!(principal.documents.is_empty());
     let empty_href = run(r#"<xsl:result-document href=""><y/></xsl:result-document>"#).unwrap();
-    assert_eq!(empty_href.principal, "<y></y>");
+    assert_eq!(empty_href.principal, "<y/>");
     assert!(
         run(r#"<xsl:result-document href="a" method="json"><x/></xsl:result-document>"#).is_err()
     );
@@ -75,7 +75,7 @@ fn duplicate_hrefs_are_errors_and_missing_href_writes_to_the_principal_result() 
         "XTDE1490"
     );
     let plain = Stylesheet::compile(r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output omit-xml-declaration="yes"/><xsl:template match="/"><p/><xsl:result-document href="z"><q/></xsl:result-document></xsl:template></xsl:stylesheet>"#).unwrap();
-    assert_eq!(plain.transform("<r/>").unwrap(), "<p></p>");
+    assert_eq!(plain.transform("<r/>").unwrap(), "<p/>");
 }
 
 #[test]
@@ -122,7 +122,7 @@ fn dynamic_cdata_qname_errors_are_runtime_diagnostics() {
 #[test]
 fn explicit_principal_serialization_overrides_implicit_declaration_conflicts() {
     let sheet = Stylesheet::compile(r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output standalone="yes" omit-xml-declaration="yes"/><xsl:template match="/"><xsl:result-document standalone="omit"><out/></xsl:result-document></xsl:template></xsl:stylesheet>"#).unwrap();
-    assert_eq!(sheet.transform("<r/>").unwrap(), "<out></out>");
+    assert_eq!(sheet.transform("<r/>").unwrap(), "<out/>");
 }
 
 #[test]
@@ -218,7 +218,7 @@ fn prefix_undeclaration_flags_follow_the_output_method() {
 #[test]
 fn explicit_principal_results_can_disable_inherited_prefix_undeclarations() {
     let sheet = Stylesheet::compile(r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output method="xml" omit-xml-declaration="yes" undeclare-prefixes="yes"/><xsl:template match="/"><xsl:result-document undeclare-prefixes="no"><out/></xsl:result-document></xsl:template></xsl:stylesheet>"#).unwrap();
-    assert_eq!(sheet.transform("<r/>").unwrap(), "<out></out>");
+    assert_eq!(sheet.transform("<r/>").unwrap(), "<out/>");
     let inherited = Stylesheet::compile(r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output method="xml" undeclare-prefixes="yes"/><xsl:template match="/"><out/></xsl:template></xsl:stylesheet>"#).unwrap();
     assert_eq!(inherited.transform("<r/>").unwrap_err().code, "SEPM0010");
 }
@@ -334,10 +334,10 @@ fn item_separator_separates_top_level_items_of_a_result_document() {
             .content
             .clone()
     };
-    assert_eq!(run(r#"item-separator="~""#), "<!--a-->~1~2~3~<e></e>");
+    assert_eq!(run(r#"item-separator="~""#), "<!--a-->~1~2~3~<e/>");
     assert_eq!(
         run(r##"format="f" item-separator="#absent""##),
-        "<!--a-->1 2 3<e></e>"
+        "<!--a-->1 2 3<e/>"
     );
-    assert_eq!(run(r#"format="f""#), "<!--a-->|1|2|3|<e></e>");
+    assert_eq!(run(r#"format="f""#), "<!--a-->|1|2|3|<e/>");
 }

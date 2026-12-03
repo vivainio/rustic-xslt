@@ -12,11 +12,11 @@ fn indent_yes_separates_element_only_content_onto_lines() {
             r#"indent="yes" omit-xml-declaration="yes""#,
             "<a><b><c/></b><d x='1'>text</d></a>"
         ),
-        "<a>\n  <b>\n    <c></c>\n  </b>\n  <d x=\"1\">text</d>\n</a>"
+        "<a>\n  <b>\n    <c/>\n  </b>\n  <d x=\"1\">text</d>\n</a>"
     );
     assert_eq!(
         run(r#"indent="yes""#, "<a><b/></a>"),
-        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<a>\n  <b></b>\n</a>"
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<a>\n  <b/>\n</a>"
     );
 }
 #[test]
@@ -33,11 +33,11 @@ fn mixed_content_comments_and_defaults_are_preserved() {
             r#"indent="yes" omit-xml-declaration="yes""#,
             "<a><xsl:comment>c</xsl:comment><b/></a>"
         ),
-        "<a>\n  <!--c-->\n  <b></b>\n</a>"
+        "<a>\n  <!--c-->\n  <b/>\n</a>"
     );
     assert_eq!(
         run(r#"indent="no" omit-xml-declaration="yes""#, "<a><b/></a>"),
-        "<a><b></b></a>"
+        "<a><b/></a>"
     );
 }
 

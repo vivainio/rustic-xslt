@@ -79,7 +79,7 @@ fn try_results_can_supply_attributes_and_atomic_items_to_an_element() {
             .unwrap()
             .transform("<r/>")
             .unwrap(),
-        "<out bad=\"bad\"></out>"
+        "<out bad=\"bad\"/>"
     );
     let simple = r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output omit-xml-declaration="yes"/><xsl:template match="/"><out><xsl:attribute name="a"><xsl:try><xsl:sequence select="(1, 2)"/><xsl:catch select="'bad'"/></xsl:try></xsl:attribute></out></xsl:template></xsl:stylesheet>"#;
     assert_eq!(
@@ -87,6 +87,6 @@ fn try_results_can_supply_attributes_and_atomic_items_to_an_element() {
             .unwrap()
             .transform("<r/>")
             .unwrap(),
-        "<out a=\"12\"></out>"
+        "<out a=\"12\"/>"
     );
 }

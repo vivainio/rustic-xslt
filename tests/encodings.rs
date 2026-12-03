@@ -75,13 +75,13 @@ fn text_output_cannot_represent_missing_characters_and_other_encodings_are_rejec
 fn unsupported_encodings_are_reported_only_when_the_output_is_used() {
     let source = r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output omit-xml-declaration="yes"/><xsl:output name="unused" encoding="EBCDIC"/><xsl:template match="/"><out/></xsl:template></xsl:stylesheet>"#;
     let sheet = Stylesheet::compile(source).unwrap();
-    assert_eq!(sheet.transform("<r/>").unwrap(), "<out></out>");
+    assert_eq!(sheet.transform("<r/>").unwrap(), "<out/>");
     let overridden = source.replace("<out/>", r#"<xsl:result-document href="out.xml" format="unused" encoding="UTF-8"><out/></xsl:result-document>"#);
     let results = Stylesheet::compile(&overridden)
         .unwrap()
         .transform_with_documents("<r/>", &Default::default())
         .unwrap();
-    assert!(results.documents[0].content.contains("<out></out>"));
+    assert!(results.documents[0].content.contains("<out/>"));
     let selected = overridden.replace(r#" encoding="UTF-8""#, "");
     assert_eq!(
         Stylesheet::compile(&selected)
@@ -145,7 +145,7 @@ fn restricted_encodings_reject_unrepresentable_markup_names() {
             "<out attr='é'/>"
         )
         .unwrap(),
-        "<out attr=\"&#xE9;\"></out>"
+        "<out attr=\"&#xE9;\"/>"
     );
 }
 
@@ -191,7 +191,7 @@ fn markup_like_character_map_text_in_attributes_preserves_encoding_state() {
     let sheet = Stylesheet::compile(r##"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output encoding="US-ASCII" omit-xml-declaration="yes" use-character-maps="m"/><xsl:character-map name="m"><xsl:output-character character="#" string="&lt;!--"/></xsl:character-map><xsl:template match="/"><out a="#é"/></xsl:template></xsl:stylesheet>"##).unwrap();
     assert_eq!(
         sheet.transform("<r/>").unwrap(),
-        "<out a=\"<!--&#xE9;\"></out>"
+        "<out a=\"<!--&#xE9;\"/>"
     );
 }
 

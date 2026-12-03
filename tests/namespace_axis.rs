@@ -95,7 +95,7 @@ fn copying_namespace_nodes_into_an_element_declares_them() {
             .unwrap()
             .transform(r#"<r xmlns:p="urn:p"/>"#)
             .unwrap(),
-        r#"<out xmlns:p="urn:p"></out>"#
+        r#"<out xmlns:p="urn:p"/>"#
     );
 }
 

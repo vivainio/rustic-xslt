@@ -25,7 +25,7 @@ fn preserve_rules_are_more_specific_and_xml_space_is_inherited() {
     let output = transform(&s,"<r> <keep> </keep><drop> </drop><group xml:space='preserve'> <child> </child><reset xml:space='default'> </reset></group> </r>").unwrap();
     assert_eq!(
         output,
-        "<r><keep> </keep><drop></drop><group xml:space=\"preserve\"> <child> </child><reset xml:space=\"default\"></reset></group></r>"
+        "<r><keep> </keep><drop/><group xml:space=\"preserve\"> <child> </child><reset xml:space=\"default\"/></group></r>"
     );
 }
 #[test]
@@ -69,7 +69,7 @@ fn exclude_all_is_a_snapshot_of_its_declaring_scope() {
     let output = transform(s, "<r/>").unwrap();
     assert_eq!(
         output,
-        "<out xmlns:b=\"urn:b\"><a:required xmlns:a=\"urn:a\"></a:required></out>"
+        "<out xmlns:b=\"urn:b\"><a:required xmlns:a=\"urn:a\"/></out>"
     );
 }
 #[test]
@@ -80,7 +80,7 @@ fn literal_exclusion_preserves_required_attribute_namespaces() {
     );
     assert_eq!(
         transform(&s, "<r/>").unwrap(),
-        "<out xmlns:p=\"urn:p\" p:required=\"yes\"></out>"
+        "<out xmlns:p=\"urn:p\" p:required=\"yes\"/>"
     );
     let s = sheet("", r##"<out xsl:exclude-result-prefixes="missing"/>"##);
     assert_eq!(Stylesheet::compile(&s).unwrap_err().code, "XTSE0808");
@@ -107,7 +107,7 @@ fn streamed_whitespace_rules_honor_ancestor_xml_space_without_injecting_attribut
     let s = r##"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="3.0"><xsl:output omit-xml-declaration="yes"/><xsl:strip-space elements="*"/><xsl:template name="record"><xsl:copy-of select="."/></xsl:template></xsl:stylesheet>"##;
     let s = Stylesheet::compile(s).unwrap();
     for (attribute, expected) in [
-        ("", "<record><n></n></record>"),
+        ("", "<record><n/></record>"),
         (" xml:space='preserve'", "<record> <n> </n> </record>"),
     ] {
         let input = format!("<records{attribute}><record> <n> </n> </record></records>");

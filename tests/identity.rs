@@ -79,7 +79,7 @@ fn template_patterns_respect_namespaces_predicates_and_priority() {
             "<r xmlns:p='urn:p'><other/><n/><n special='yes'/><p:n/><n override='yes'/></r>"
         )
         .unwrap(),
-        "<out><wild></wild><named></named><special></special><qualified xmlns:p=\"urn:p\"></qualified><explicit></explicit></out>"
+        "<out><wild/><named/><special/><qualified xmlns:p=\"urn:p\"/><explicit/></out>"
     );
 }
 #[test]
@@ -89,7 +89,7 @@ fn positional_pattern_uses_actual_sibling_focus() {
     );
     assert_eq!(
         transform(&s, "<r><n/><n/></r>").unwrap(),
-        "<out><first></first><other></other></out>"
+        "<out><first/><other/></out>"
     );
 }
 #[test]
@@ -101,7 +101,7 @@ fn named_modes_and_current_mode_survive_named_calls() {
     };
     assert_eq!(
         s.transform_with_options("<r><n/></r>", &opts).unwrap(),
-        "<out><m></m></out>"
+        "<out><m/></out>"
     );
 }
 #[test]
@@ -111,7 +111,7 @@ fn duplicate_copied_attributes_replace_and_late_attributes_fail() {
     );
     assert_eq!(
         transform(&s, "<r id='replacement'/>").unwrap(),
-        "<out id=\"replacement\"></out>"
+        "<out id=\"replacement\"/>"
     );
     let s = sheet(
         r##"<xsl:template match="/r"><out>text<xsl:copy-of select="@id"/></out></xsl:template>"##,
@@ -168,6 +168,6 @@ fn node_pattern_does_not_match_attributes_on_the_child_axis() {
     );
     assert_eq!(
         transform(&s, "<r id='yes'/>").unwrap(),
-        "<out id=\"yes\"></out>"
+        "<out id=\"yes\"/>"
     );
 }

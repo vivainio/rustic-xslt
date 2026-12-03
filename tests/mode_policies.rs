@@ -11,12 +11,12 @@ fn shallow_copy_visits_attributes_and_children_and_preserves_other_nodes() {
     assert_eq!(
         s.transform("<r v='1'><b/><!--c--><?p d?><n>text</n></r>")
             .unwrap(),
-        "<r changed=\"1\"><B></B><!--c--><?p d?><n>text</n></r>"
+        "<r changed=\"1\"><B/><!--c--><?p d?><n>text</n></r>"
     );
 }
 #[test]
 fn deep_copy_and_deep_skip_do_not_dispatch_descendants() {
-    for (policy, expected) in [("deep-copy", "<r><b></b></r>"), ("deep-skip", "")] {
+    for (policy, expected) in [("deep-copy", "<r><b/></r>"), ("deep-skip", "")] {
         let s = Stylesheet::compile(&source(&format!(
             r#"<xsl:mode on-no-match="{policy}"/><xsl:template match="b">wrong</xsl:template>"#
         )))
@@ -51,7 +51,7 @@ fn only_highest_priority_distinct_templates_are_ambiguous() {
 #[test]
 fn compatible_mode_declarations_merge_and_conflicts_fail() {
     let s = Stylesheet::compile(&source(r#"<xsl:mode on-no-match="shallow-copy"/><xsl:mode on-multiple-match="use-last"/><xsl:mode on-no-match="shallow-copy"/>"#)).unwrap();
-    assert_eq!(s.transform("<r/>").unwrap(), "<r></r>");
+    assert_eq!(s.transform("<r/>").unwrap(), "<r/>");
     assert_eq!(
         Stylesheet::compile(&source(
             r#"<xsl:mode on-no-match="shallow-copy"/><xsl:mode on-no-match="deep-skip"/>"#
@@ -82,7 +82,7 @@ fn mode_properties_resolve_independently_by_import_precedence() {
     let resolver = |_: &str| Ok(imported.clone());
     let main = r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:import href="lib.xsl"/><xsl:mode name="m" on-no-match="deep-copy"/><xsl:template match="/"><xsl:apply-templates select="r" mode="m"/></xsl:template></xsl:stylesheet>"#;
     let sheet = Stylesheet::compile_with_resolver(main, &resolver).unwrap();
-    assert_eq!(sheet.transform("<r><a/></r>").unwrap(), "<r><a></a></r>");
+    assert_eq!(sheet.transform("<r><a/></r>").unwrap(), "<r><a/></r>");
     let ambiguous = main.replace(
         "</xsl:stylesheet>",
         r#"<xsl:template match="r" mode="m"/><xsl:template match="r" mode="m"/></xsl:stylesheet>"#,
@@ -125,7 +125,7 @@ fn grounded_record_dispatch_obeys_mode_policy() {
     .unwrap();
     assert_eq!(
         String::from_utf8(output).unwrap(),
-        "<record v=\"1\"><changed></changed></record>"
+        "<record v=\"1\"><changed/></record>"
     );
 }
 

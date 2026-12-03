@@ -73,7 +73,7 @@ fn constructed_template_results_check_cardinality_and_empty_results() {
 #[test]
 fn sole_document_template_results_retain_document_type() {
     let s = Stylesheet::compile(&source(r#"<xsl:template match="/" as="document-node()"><xsl:document><out/></xsl:document></xsl:template>"#)).unwrap();
-    assert_eq!(s.transform("<r/>").unwrap(), "<out></out>");
+    assert_eq!(s.transform("<r/>").unwrap(), "<out/>");
     let s = Stylesheet::compile(&source(r#"<xsl:template match="/" as="element()"><xsl:document><out/></xsl:document></xsl:template>"#)).unwrap();
     assert_eq!(s.transform("<r/>").unwrap_err().code, "XTTE0505");
 }

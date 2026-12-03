@@ -26,7 +26,7 @@ fn value_of_constructs_simple_content_and_preserves_empty_text_items() {
     );
     assert_eq!(
         transform(&s, "<r/>").unwrap(),
-        r#"<out count="1" empty="0"></out>"#
+        r#"<out count="1" empty="0"/>"#
     );
     let s = sheet(
         r##"<xsl:template match="/"><out><xsl:value-of xmlns:e="urn:e" e:select="'wrong'">right</xsl:value-of></out></xsl:template>"##,
@@ -61,7 +61,7 @@ fn attribute_body_separator_applies_to_atoms_and_merges_text_nodes() {
     );
     assert_eq!(
         transform(&s, "<r/>").unwrap(),
-        "<out value=\"AB|C|1|2|D\"></out>"
+        "<out value=\"AB|C|1|2|D\"/>"
     );
 }
 #[test]
@@ -69,7 +69,7 @@ fn default_attribute_body_separator_is_empty() {
     let s = sheet(
         r##"<xsl:template match="/"><out><xsl:attribute name="value"><xsl:sequence select="(1,2)"/><a>A</a><b>B</b></xsl:attribute></out></xsl:template>"##,
     );
-    assert_eq!(transform(&s, "<r/>").unwrap(), "<out value=\"12AB\"></out>");
+    assert_eq!(transform(&s, "<r/>").unwrap(), "<out value=\"12AB\"/>");
 }
 #[test]
 fn value_of_select_merges_adjacent_text_nodes_before_atomization() {
@@ -88,7 +88,7 @@ fn adjacent_atomics_across_instructions_have_one_space_but_text_breaks_the_run()
     );
     assert_eq!(
         transform(&s, "<r/>").unwrap(),
-        "<out>1 2-3 4<empty></empty>5  6</out>"
+        "<out>1 2-3 4<empty/>5  6</out>"
     );
 }
 #[test]

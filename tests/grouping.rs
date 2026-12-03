@@ -192,7 +192,7 @@ fn typed_group_sequences_in_tunnel_parameters_preserve_source_whitespace() {
         .unwrap();
     assert_eq!(
         result,
-        "<out>\n <t n=\"T\"><tt n=\"U\"></tt><tt n=\"U\"></tt></t>\n <t n=\"U\"><tt n=\"U\"></tt><tt n=\"U\"></tt></t>\n</out>"
+        "<out>\n <t n=\"T\"><tt n=\"U\"/><tt n=\"U\"/></t>\n <t n=\"U\"><tt n=\"U\"/><tt n=\"U\"/></t>\n</out>"
     );
 }
 

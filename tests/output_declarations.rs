@@ -11,7 +11,7 @@ fn xml_declaration_flags_accept_all_boolean_lexical_forms() {
             sheet(&format!("omit-xml-declaration='{value}'"), "<r/>")
                 .transform("<s/>")
                 .unwrap(),
-            "<r></r>"
+            "<r/>"
         );
     }
     for value in ["no", "false", "0"] {
@@ -38,7 +38,7 @@ fn standalone_is_emitted_or_omitted_and_conflicting_options_fail() {
             sheet(&format!("standalone='{value}'"), "<r/>")
                 .transform("<s/>")
                 .unwrap(),
-            format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"{expected}\"?><r></r>")
+            format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"{expected}\"?><r/>")
         );
         assert_eq!(
             sheet(
@@ -55,7 +55,7 @@ fn standalone_is_emitted_or_omitted_and_conflicting_options_fail() {
         sheet("standalone='omit' omit-xml-declaration='yes'", "<r/>")
             .transform("<s/>")
             .unwrap(),
-        "<r></r>"
+        "<r/>"
     );
 }
 
@@ -129,7 +129,7 @@ fn record_streaming_emits_one_preamble_for_all_records() {
         .stream_records(Cursor::new("<s><n/><n/></s>"), &mut output, &options)
         .unwrap();
     let expected =
-        "\u{feff}<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?><r></r><r></r>";
+        "\u{feff}<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?><r/><r/>";
     assert_eq!(output, expected.as_bytes());
     assert_eq!(stats.output_bytes, expected.len());
 }
@@ -143,10 +143,10 @@ fn secondary_results_have_independent_declaration_options() {
     let result = s
         .transform_with_documents("<s/>", &TransformOptions::default())
         .unwrap();
-    assert_eq!(result.documents[0].content, "<r></r>");
+    assert_eq!(result.documents[0].content, "<r/>");
     assert_eq!(
         result.documents[1].content,
-        "\u{feff}<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><r></r>"
+        "\u{feff}<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><r/>"
     );
 }
 

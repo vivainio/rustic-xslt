@@ -100,7 +100,7 @@ fn doctype_declarations_precede_the_root_element() {
             r#"method="xml" omit-xml-declaration="yes" doctype-system="a.dtd""#,
             "<root/>"
         ),
-        "<!DOCTYPE root SYSTEM \"a.dtd\">\n<root></root>"
+        "<!DOCTYPE root SYSTEM \"a.dtd\">\n<root/>"
     );
     assert_eq!(
         run(
@@ -128,7 +128,7 @@ fn xml_public_doctype_without_system_is_ignored() {
             r#"method="xml" omit-xml-declaration="yes" doctype-public="PUBLIC""#,
             "<root/>"
         ),
-        "<root></root>"
+        "<root/>"
     );
     assert_eq!(
         run(r#"method="html" doctype-public="PUBLIC""#, "<html/>"),
@@ -143,7 +143,7 @@ fn doctype_system_identifiers_choose_a_safe_quote_delimiter() {
             r#"method="xml" omit-xml-declaration="yes" doctype-system="a&quot;b.dtd""#,
             "<root/>"
         ),
-        "<!DOCTYPE root SYSTEM 'a\"b.dtd'>\n<root></root>"
+        "<!DOCTYPE root SYSTEM 'a\"b.dtd'>\n<root/>"
     );
 }
 
@@ -185,7 +185,7 @@ fn xml_output_ignores_uri_escaping_and_xhtml_type_names_are_exact() {
             r#"method="xml" omit-xml-declaration="yes" escape-uri-attributes="yes""#,
             "<a href='a&#x30a;'/>"
         ),
-        "<a href=\"a\u{30a}\"></a>"
+        "<a href=\"a\u{30a}\"/>"
     );
     let output = run(
         r#"method="xhtml" omit-xml-declaration="yes""#,

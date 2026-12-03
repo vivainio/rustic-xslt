@@ -7,7 +7,7 @@ fn run(declarations: &str, body: &str) -> Result<String, rust_xslt::Diagnostic> 
 fn use_when_excludes_instructions_and_literal_elements() {
     assert_eq!(
         run("", r#"<out><xsl:text use-when="false()">no</xsl:text><xsl:text use-when="true()">yes</xsl:text><a xsl:use-when="false()"/><b xsl:use-when="true()"/></out>"#).unwrap(),
-        "<out>yes<b></b></out>"
+        "<out>yes<b/></out>"
     );
     assert_eq!(
         run("", r#"<xsl:value-of select="'x'" use-when="system-property('xsl:version') = '3.0'"/><xsl:value-of select="'y'" use-when="system-property('xsl:version') = '2.0'"/>"#).unwrap(),

@@ -56,19 +56,19 @@ fn evaluate_runs_dynamic_xpath_with_context_and_parameters() {
 fn where_populated_drops_empty_results() {
     assert_eq!(
         run("<out><xsl:where-populated><b/></xsl:where-populated></out>").unwrap(),
-        "<out></out>"
+        "<out/>"
     );
     assert_eq!(
         run("<out><xsl:where-populated><xsl:value-of select=\"()\"/></xsl:where-populated></out>")
             .unwrap(),
-        "<out></out>"
+        "<out/>"
     );
-    assert_eq!(run("<out><xsl:where-populated><xsl:if test=\"false()\"><b/></xsl:if></xsl:where-populated></out>").unwrap(), "<out></out>");
+    assert_eq!(run("<out><xsl:where-populated><xsl:if test=\"false()\"><b/></xsl:if></xsl:where-populated></out>").unwrap(), "<out/>");
     assert_eq!(
         run("<out><xsl:where-populated>text</xsl:where-populated></out>").unwrap(),
         "<out>text</out>"
     );
-    assert_eq!(run(r#"<out><xsl:where-populated><empty attr="x"/><nonempty><child/></nonempty><xsl:comment/><xsl:comment>yes</xsl:comment><xsl:processing-instruction name="p"/><xsl:processing-instruction name="p">yes</xsl:processing-instruction></xsl:where-populated></out>"#).unwrap(), "<out><nonempty><child></child></nonempty><!--yes--><?p yes?></out>");
+    assert_eq!(run(r#"<out><xsl:where-populated><empty attr="x"/><nonempty><child/></nonempty><xsl:comment/><xsl:comment>yes</xsl:comment><xsl:processing-instruction name="p"/><xsl:processing-instruction name="p">yes</xsl:processing-instruction></xsl:where-populated></out>"#).unwrap(), "<out><nonempty><child/></nonempty><!--yes--><?p yes?></out>");
     assert_eq!(run(r#"<out><xsl:where-populated><xsl:sequence select="('', 'ok', (), 'more')"/></xsl:where-populated></out>"#).unwrap(), "<out>ok more</out>");
 }
 
@@ -81,7 +81,7 @@ fn where_populated_filters_empty_maps_and_recursively_empty_arrays() {
 fn namespace_instruction_declares_namespaces_on_the_current_element() {
     assert_eq!(
         run(r#"<out><xsl:namespace name="p" select="'urn:p'"/><xsl:namespace name="q">urn:q</xsl:namespace></out>"#).unwrap(),
-        r#"<out xmlns:p="urn:p" xmlns:q="urn:q"></out>"#
+        r#"<out xmlns:p="urn:p" xmlns:q="urn:q"/>"#
     );
     assert_eq!(
         run(r#"<xsl:namespace name="p" select="'urn:p'"/>"#)

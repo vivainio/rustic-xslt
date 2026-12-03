@@ -83,7 +83,7 @@ fn included_literal_templates_follow_declaration_order_at_equal_precedence() {
             literal
         )
         .unwrap(),
-        "<included></included>"
+        "<included/>"
     );
     assert_eq!(
         modular(
@@ -91,7 +91,7 @@ fn included_literal_templates_follow_declaration_order_at_equal_precedence() {
             literal
         )
         .unwrap(),
-        "<main></main>"
+        "<main/>"
     );
 }
 

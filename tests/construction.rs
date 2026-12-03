@@ -12,7 +12,7 @@ fn computed_attributes_adapt_go_fixture() {
     );
     assert_eq!(
         transform(&s, "<r id='7'><item/><item/></r>").unwrap(),
-        "<out id=\"7-x\" count=\"2\"></out>"
+        "<out id=\"7-x\" count=\"2\"/>"
     );
 }
 #[test]

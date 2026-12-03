@@ -22,7 +22,7 @@ fn format_avts_resolve_names_in_the_instruction_static_namespace_scope() {
     let body = r#"<xsl:variable name="format" select="'b:xml'"/><xsl:result-document href="a" format="{$format}"><p/></xsl:result-document>"#;
     assert_eq!(
         run(declarations, body).unwrap().documents[0].content,
-        "<p></p>"
+        "<p/>"
     );
     for format in ["missing", "undeclared:xml", ""] {
         let body = format!(
@@ -52,7 +52,7 @@ fn named_declarations_merge_by_expanded_name() {
         .unwrap()
         .documents[0]
             .content,
-        "<p>\n  <q></q>\n</p>"
+        "<p>\n  <q/>\n</p>"
     );
     let declarations = format!(r#"{declarations}<xsl:output name="a:xml" indent="no"/>"#);
     assert_eq!(run(&declarations, "").unwrap_err().code, "XTSE1560");

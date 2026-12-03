@@ -10,29 +10,29 @@ const SETS: &str = r#"<xsl:attribute-set name="base"><xsl:attribute name="a">bas
 fn literal_and_computed_elements_apply_attribute_sets() {
     assert_eq!(
         run(SETS, r#"<out xsl:use-attribute-sets="base"/>"#).unwrap(),
-        r#"<out a="base" b="base" d="merged"></out>"#
+        r#"<out a="base" b="base" d="merged"/>"#
     );
     assert_eq!(
         run(SETS, r#"<out xsl:use-attribute-sets="derived"/>"#).unwrap(),
-        r#"<out a="base" b="derived" d="merged" c="7"></out>"#
+        r#"<out a="base" b="derived" d="merged" c="7"/>"#
     );
     assert_eq!(
         run(SETS, r#"<xsl:element name="e" use-attribute-sets="derived"><xsl:attribute name="a">own</xsl:attribute></xsl:element>"#).unwrap(),
-        r#"<e a="own" b="derived" d="merged" c="7"></e>"#
+        r#"<e a="own" b="derived" d="merged" c="7"/>"#
     );
 }
 
 #[test]
 fn copy_applies_attribute_sets_only_to_elements_before_its_body() {
-    assert_eq!(run(SETS, r#"<xsl:copy select="/r" use-attribute-sets="derived"><xsl:attribute name="a">override</xsl:attribute></xsl:copy>"#).unwrap(), r#"<r a="override" b="derived" d="merged" c="7"></r>"#);
-    assert_eq!(run(SETS, r#"<xsl:copy select="/r" use-attribute-sets="base"><xsl:on-empty><empty/></xsl:on-empty></xsl:copy>"#).unwrap(), r#"<r a="base" b="base" d="merged"><empty></empty></r>"#);
+    assert_eq!(run(SETS, r#"<xsl:copy select="/r" use-attribute-sets="derived"><xsl:attribute name="a">override</xsl:attribute></xsl:copy>"#).unwrap(), r#"<r a="override" b="derived" d="merged" c="7"/>"#);
+    assert_eq!(run(SETS, r#"<xsl:copy select="/r" use-attribute-sets="base"><xsl:on-empty><empty/></xsl:on-empty></xsl:copy>"#).unwrap(), r#"<r a="base" b="base" d="merged"><empty/></r>"#);
     assert_eq!(
         run(
             SETS,
             r#"<xsl:copy select="/" use-attribute-sets="base"><child/></xsl:copy>"#
         )
         .unwrap(),
-        "<child></child>"
+        "<child/>"
     );
     assert_eq!(
         run(SETS, r#"<xsl:copy select="42" use-attribute-sets="base"/>"#).unwrap(),
@@ -49,21 +49,21 @@ fn copy_applies_attribute_sets_only_to_elements_before_its_body() {
     );
     let declarations = r#"<xsl:attribute-set name="focus"><xsl:attribute name="v" select="@v"/></xsl:attribute-set><xsl:attribute-set name="bad"><xsl:attribute name="x" select="error()"/></xsl:attribute-set>"#;
     let typed = r#"<xsl:variable name="v" as="element()"><xsl:copy select="/r" use-attribute-sets="focus"/></xsl:variable><xsl:copy-of select="$v"/>"#;
-    assert_eq!(run(declarations, typed).unwrap(), r#"<r v="7"></r>"#);
+    assert_eq!(run(declarations, typed).unwrap(), r#"<r v="7"/>"#);
     assert_eq!(
         run(
             declarations,
             r#"<xsl:copy select="/" use-attribute-sets="bad"><child/></xsl:copy>"#
         )
         .unwrap(),
-        "<child></child>"
+        "<child/>"
     );
 }
 #[test]
 fn literal_attributes_override_attribute_set_attributes() {
     assert_eq!(
         run(SETS, r#"<out b="literal" xsl:use-attribute-sets="base"/>"#).unwrap(),
-        r#"<out a="base" b="literal" d="merged"></out>"#
+        r#"<out a="base" b="literal" d="merged"/>"#
     );
 }
 #[test]
@@ -88,7 +88,7 @@ fn attribute_sets_use_global_lexical_scope_with_the_callers_focus() {
     let body = r#"<xsl:variable name="v" select="'caller'"/><xsl:copy select="/r" use-attribute-sets="a"/>"#;
     assert_eq!(
         run(declarations, body).unwrap(),
-        r#"<r from-global="global" from-focus="7" from-local="inside"></r>"#
+        r#"<r from-global="global" from-focus="7" from-local="inside"/>"#
     );
     let declarations = r#"<xsl:attribute-set name="a"><xsl:attribute name="x" select="$missing"/></xsl:attribute-set>"#;
     assert_eq!(
@@ -111,6 +111,6 @@ fn attribute_sets_retain_current_group_and_regex_groups() {
         .unwrap();
     assert_eq!(
         result,
-        r#"<out><group key="x" size="2"></group><group key="y" size="1"></group><match capture="a"></match></out>"#
+        r#"<out><group key="x" size="2"/><group key="y" size="1"/><match capture="a"/></out>"#
     );
 }

@@ -69,7 +69,7 @@ fn attribute_value_templates() {
     let s = r#"<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="3.0"><xsl:output omit-xml-declaration="yes"/><xsl:template match="/r"><out id="{{{@id}}}" count="{count(item)}" quote="{concat('&quot;', '&amp;')}"/></xsl:template></xsl:stylesheet>"#;
     assert_eq!(
         transform(s, "<r id='7'><item/><item/></r>").unwrap(),
-        "<out id=\"{7}\" count=\"2\" quote=\"&quot;&amp;\"></out>"
+        "<out id=\"{7}\" count=\"2\" quote=\"&quot;&amp;\"/>"
     );
 }
 #[test]

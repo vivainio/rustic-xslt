@@ -52,7 +52,7 @@ fn temporary_document_copy_has_no_wrapper_or_extra_namespace() {
     let s=sheet(r##"<xsl:variable name="tree"><a xmlns:p="urn:p"><p:b/></a><c/></xsl:variable><xsl:template match="/"><out><xsl:copy-of select="$tree"/></out></xsl:template>"##).replace("method=\"text\"","method=\"xml\" omit-xml-declaration=\"yes\"");
     assert_eq!(
         transform(&s, "<r/>").unwrap(),
-        "<out><a xmlns:p=\"urn:p\"><p:b></p:b></a><c></c></out>"
+        "<out><a xmlns:p=\"urn:p\"><p:b/></a><c/></out>"
     );
 }
 #[test]

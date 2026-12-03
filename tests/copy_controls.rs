@@ -12,7 +12,7 @@ fn copy_select_replaces_focus_and_ignores_body_for_atomic_or_empty_items() {
     );
     assert_eq!(
         transform(&s, "<r><n/><n/><chosen/></r>").unwrap(),
-        "<out><chosen focus=\"1/1\"></chosen><chosen focus=\"1/1\"></chosen>12</out>"
+        "<out><chosen focus=\"1/1\"/><chosen focus=\"1/1\"/>12</out>"
     );
 }
 #[test]
@@ -75,11 +75,11 @@ fn copy_of_validates_empty_content_and_attributes() {
     let valid = sheet(
         r#"<xsl:template match="/"><xsl:copy-of select="/r"> <!-- comment --> <?p data?> <child xsl:use-when="false()"/></xsl:copy-of></xsl:template>"#,
     );
-    assert_eq!(transform(&valid, "<r/>").unwrap(), "<r></r>");
+    assert_eq!(transform(&valid, "<r/>").unwrap(), "<r/>");
     let extension = sheet(
         r#"<xsl:template match="/"><xsl:copy-of xmlns:e="urn:e" select="/r" e:match="ignored"/></xsl:template>"#,
     );
-    assert_eq!(transform(&extension, "<r/>").unwrap(), "<r></r>");
+    assert_eq!(transform(&extension, "<r/>").unwrap(), "<r/>");
 }
 #[test]
 fn namespace_copy_no_prunes_unused_bindings_but_retains_names() {
@@ -103,7 +103,7 @@ fn shallow_copy_namespace_no_keeps_bindings_for_body_supplied_attributes() {
         "<r xmlns:p='urn:p' xmlns:unused='urn:unused' p:attr='v'/>",
     )
     .unwrap();
-    assert_eq!(output, "<r xmlns:p=\"urn:p\" p:attr=\"v\"></r>");
+    assert_eq!(output, "<r xmlns:p=\"urn:p\" p:attr=\"v\"/>");
 }
 #[test]
 fn document_constructors_return_document_nodes_when_typed() {
@@ -112,7 +112,7 @@ fn document_constructors_return_document_nodes_when_typed() {
     );
     assert_eq!(
         transform(&s, "<r/>").unwrap(),
-        "<out type=\"true\" count=\"2\"><a>text</a><b></b></out>"
+        "<out type=\"true\" count=\"2\"><a>text</a><b/></out>"
     );
 }
 #[test]
@@ -120,7 +120,7 @@ fn nested_document_content_flattens_and_document_attributes_are_errors() {
     let s = sheet(
         r##"<xsl:template match="/"><out><xsl:document><a/><xsl:document><b/></xsl:document></xsl:document></out></xsl:template>"##,
     );
-    assert_eq!(transform(&s, "<r/>").unwrap(), "<out><a></a><b></b></out>");
+    assert_eq!(transform(&s, "<r/>").unwrap(), "<out><a/><b/></out>");
     let s = sheet(
         r##"<xsl:template match="/"><out><xsl:document><xsl:attribute name="bad">value</xsl:attribute></xsl:document></out></xsl:template>"##,
     );
@@ -168,7 +168,7 @@ fn copying_a_document_constructs_document_content_before_insertion() {
     );
     assert_eq!(
         transform(&source, "<r/>").unwrap(),
-        "<out><child></child></out>"
+        "<out><child/></out>"
     );
     let source = sheet(
         r#"<xsl:template match="/"><xsl:variable name="v" as="document-node()"><xsl:copy><child/></xsl:copy></xsl:variable><out><xsl:value-of select="count($v/child)"/></out></xsl:template>"#,

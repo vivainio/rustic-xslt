@@ -42,7 +42,7 @@ fn duplicate_boolean_values_are_compared_after_lexical_conversion() {
             .unwrap()
             .transform("<s/>")
             .unwrap(),
-        "<r></r>"
+        "<r/>"
     );
 }
 
@@ -75,7 +75,7 @@ fn importing_modules_override_each_property_independently() {
     let sheet = Stylesheet::compile_with_resolver(&source, &|_| Ok(imported.clone())).unwrap();
     assert_eq!(
         sheet.transform("<s/>").unwrap(),
-        "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><r></r>"
+        "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><r/>"
     );
 }
 
@@ -90,7 +90,7 @@ fn a_higher_precedence_value_resolves_lower_precedence_conflicts() {
         "<r/>",
     );
     let sheet = Stylesheet::compile_with_resolver(&source, &|_| Ok(imported.clone())).unwrap();
-    assert_eq!(sheet.transform("<s/>").unwrap(), "<r></r>");
+    assert_eq!(sheet.transform("<s/>").unwrap(), "<r/>");
 }
 
 #[test]

@@ -38,7 +38,7 @@ fn nested_constructors_preserve_the_current_template_rule() {
         .unwrap();
     assert_eq!(result.documents[0].content, "lower");
     let s = Stylesheet::compile(r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output omit-xml-declaration="yes"/><xsl:attribute-set name="a"><xsl:attribute name="x"><xsl:call-template name="get"/></xsl:attribute></xsl:attribute-set><xsl:template name="get"><xsl:next-match/></xsl:template><xsl:template match="r" priority="0">lower</xsl:template><xsl:template match="r" priority="1"><out xsl:use-attribute-sets="a"/></xsl:template></xsl:stylesheet>"#).unwrap();
-    assert_eq!(s.transform("<r/>").unwrap(), "<out x=\"lower\"></out>");
+    assert_eq!(s.transform("<r/>").unwrap(), "<out x=\"lower\"/>");
 }
 #[test]
 fn union_branches_are_separate_rules_unless_priority_is_explicit() {
