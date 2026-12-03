@@ -4134,7 +4134,7 @@ fn add_accumulator(
     }
     if let Some(previous) = sheet.accumulators.get(&name) {
         if previous.precedence == precedence {
-            return Err(static_error(n, "XTSE0010", "duplicate accumulator"));
+            return Err(static_error(n, "XTSE3350", "duplicate accumulator"));
         }
         if previous.precedence > precedence {
             return Ok(());

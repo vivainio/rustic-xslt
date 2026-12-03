@@ -127,3 +127,12 @@ fn accumulator_evaluation_is_lazy_and_initial_value_sees_the_root() {
     let unused = r#"<xsl:accumulator name="a" initial-value="error()"><xsl:accumulator-rule match="n" select="$value"/></xsl:accumulator>"#;
     assert_eq!(run(unused, "'ok'").unwrap(), "ok");
 }
+
+#[test]
+fn duplicate_accumulators_of_equal_precedence_are_xtse3350() {
+    let sheet = r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:accumulator name="a" initial-value="0"><xsl:accumulator-rule match="*" select="$value + 1"/></xsl:accumulator><xsl:accumulator name="a" initial-value="0"><xsl:accumulator-rule match="*" select="$value + 2"/></xsl:accumulator></xsl:stylesheet>"#;
+    assert_eq!(
+        rust_xslt::Stylesheet::compile(sheet).unwrap_err().code,
+        "XTSE3350"
+    );
+}
