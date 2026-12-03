@@ -1412,7 +1412,7 @@ fn execute<'a>(
                             None,
                         )
                         .and_then(|xml| {
-                            trees.set_next_base(b.base_uri.as_deref().cloned());
+                            trees.set_next_base(b.base_uri.as_deref().map(str::to_owned));
                             trees.construct(
                                 xml,
                                 if matches!(b.value, BindingValue::Document(_)) {
@@ -1775,7 +1775,7 @@ fn construct_binding_tree<'a>(
     xml: String,
     next: &BindNext<'a>,
 ) -> Result<Value<'a>, Diagnostic> {
-    trees.set_next_base(binding.base_uri.as_deref().cloned());
+    trees.set_next_base(binding.base_uri.as_deref().map(str::to_owned));
     trees.construct(
         xml,
         if matches!(binding.value, BindingValue::Document(_)) {

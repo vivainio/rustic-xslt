@@ -238,7 +238,7 @@ pub(crate) struct Binding {
     pub tunnel: bool,
     pub ty: Option<crate::seqtype::SequenceType>,
     /// Static base URI of the declaration: the base URI of a temporary tree it builds.
-    pub base_uri: Option<Box<String>>,
+    pub base_uri: Option<Box<str>>,
 }
 /// `xsl:global-context-item`: the type of the initial context item and whether one is required.
 #[derive(Debug, Clone)]
@@ -728,8 +728,8 @@ fn with_module_base<T>(base: Option<String>, f: impl FnOnce() -> T) -> T {
 }
 /// Out of line: `binding` sits on the deeply recursive compile path, so its frame stays small.
 #[inline(never)]
-fn binding_base_uri(n: Node<'_, '_>) -> Option<Box<String>> {
-    stylesheet_base_uri(n).map(Box::new)
+fn binding_base_uri(n: Node<'_, '_>) -> Option<Box<str>> {
+    stylesheet_base_uri(n).map(String::into_boxed_str)
 }
 #[inline(never)]
 fn stylesheet_base_uri(n: Node<'_, '_>) -> Option<String> {
@@ -6802,7 +6802,6 @@ fn compile_inner(source: &str, resolver: Option<Resolver<'_>>) -> Result<Stylesh
         doctype: None,
         text_output: false,
         backwards: version_class(version) == 1,
-        version: version_class(version),
     };
     MODULE_BASE_URI.with(|base| {
         if let Some(uri) = base.borrow().as_ref() {

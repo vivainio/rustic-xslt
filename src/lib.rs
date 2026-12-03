@@ -227,7 +227,6 @@ pub struct Stylesheet {
     global_context: Option<compile::GlobalContext>,
     /// Global variables declared abstract; referencing one that was not overridden is XTDE3052.
     abstract_globals: std::collections::BTreeSet<String>,
-    version: u8,
     default_mode: String,
     modes: std::collections::BTreeMap<String, mode::Mode>,
     accumulators: std::collections::BTreeMap<String, compile::Accumulator>,
