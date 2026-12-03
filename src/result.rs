@@ -971,7 +971,10 @@ impl Output {
         }
         if !self.text
             && self.markup == Markup::Xml
-            && self.stack.last().is_some_and(|open| open.pending && !open.suppressed)
+            && self
+                .stack
+                .last()
+                .is_some_and(|open| open.pending && !open.suppressed)
         {
             // An empty XML element is written as a single self-closing tag.
             self.flush_start_with("/>")?;

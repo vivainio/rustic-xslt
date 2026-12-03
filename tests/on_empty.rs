@@ -60,15 +60,9 @@ fn vacuous_values_survive_without_an_on_empty_instruction() {
 #[test]
 fn on_non_empty_keeps_its_position_and_local_variable_scope() {
     let body = r#"<out><xsl:variable name="v" select="'header'"/><xsl:on-non-empty><xsl:value-of select="$v"/></xsl:on-non-empty><middle/><xsl:on-non-empty><tail/></xsl:on-non-empty></out>"#;
-    assert_eq!(
-        run(body).unwrap(),
-        "<out>header<middle/><tail/></out>"
-    );
+    assert_eq!(run(body).unwrap(), "<out>header<middle/><tail/></out>");
     let body = r#"<out><xsl:on-non-empty><first/></xsl:on-non-empty><xsl:on-non-empty><second/></xsl:on-non-empty><middle/></out>"#;
-    assert_eq!(
-        run(body).unwrap(),
-        "<out><first/><second/><middle/></out>"
-    );
+    assert_eq!(run(body).unwrap(), "<out><first/><second/><middle/></out>");
     let body = r#"<out><xsl:variable name="v" select="'fallback'"/><xsl:if test="false()"><middle/></xsl:if><xsl:on-empty><xsl:value-of select="$v"/></xsl:on-empty></out>"#;
     assert_eq!(run(body).unwrap(), "<out>fallback</out>");
 }

@@ -3813,7 +3813,7 @@ fn body(
                                     n,
                                     "XTSE1660",
                                     "xsl:type needs a schema-aware processor",
-                                ))
+                                ));
                             }
                             "validation" | "default-validation" => {
                                 if matches!(a.value(), "strip" | "preserve" | "lax") {
@@ -3829,8 +3829,11 @@ fn body(
                                 return Err(static_error(
                                     n,
                                     "XTSE0805",
-                                    format!("unknown XSLT attribute on literal result: {}", a.name()),
-                                ))
+                                    format!(
+                                        "unknown XSLT attribute on literal result: {}",
+                                        a.name()
+                                    ),
+                                ));
                             }
                         }
                     }
@@ -6400,6 +6403,21 @@ fn validate_exposes(root: Node<'_, '_>) -> Result<(), Diagnostic> {
             })
         })
         .collect();
+    for rule in &rules {
+        // component="*" can only be paired with names="*".
+        if rule.component == "*"
+            && rule
+                .patterns
+                .iter()
+                .any(|p| p.local.is_some() || p.arity.is_some())
+        {
+            return Err(static_error(
+                root,
+                "XTSE3022",
+                "xsl:expose with component=\"*\" cannot name specific components",
+            ));
+        }
+    }
     for rule in rules {
         // Components named explicitly are checked; wildcards only adjust what they may.
         let mut matched: Vec<usize> = vec![];
@@ -6532,11 +6550,8 @@ fn check_accept_against_overrides(use_package: Node<'_, '_>) -> Result<(), Diagn
         .filter_map(|d| {
             let kind = d.tag_name().name();
             let name = component_name(d, d.attribute("name")?).ok()?;
-            let arity = (kind == "function").then(|| {
-                d.children()
-                    .filter(|p| is_xsl(p, "param"))
-                    .count()
-            });
+            let arity =
+                (kind == "function").then(|| d.children().filter(|p| is_xsl(p, "param")).count());
             Some((kind.to_owned(), name, arity))
         })
         .collect();
@@ -6562,7 +6577,9 @@ fn check_accept_against_overrides(use_package: Node<'_, '_>) -> Result<(), Diagn
                     return Err(static_error(
                         accept,
                         "XTSE3051",
-                        format!("xsl:accept names {token}, which the same xsl:use-package overrides"),
+                        format!(
+                            "xsl:accept names {token}, which the same xsl:use-package overrides"
+                        ),
                     ));
                 }
             }

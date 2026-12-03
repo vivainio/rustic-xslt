@@ -445,7 +445,11 @@ fn apply_templates_without_select_needs_a_node_context_item() {
 
 #[test]
 fn schema_attributes_on_literal_result_elements_are_static_errors() {
-    let lre = |attrs: &str| code(&format!("<xsl:template match='/'><out {attrs}/></xsl:template>"));
+    let lre = |attrs: &str| {
+        code(&format!(
+            "<xsl:template match='/'><out {attrs}/></xsl:template>"
+        ))
+    };
     assert_eq!(lre(r#"xsl:banana="3""#), "XTSE0805");
     assert_eq!(lre(r#"xsl:type="xs:untyped""#), "XTSE1660");
     assert_eq!(lre(r#"xsl:validation="strict""#), "XTSE1660");
@@ -480,7 +484,9 @@ fn key_names_attribute_sets_and_aliases_use_their_specific_codes() {
         "XTDE1260"
     );
     assert_eq!(
-        code("<xsl:template match='/'><xsl:element name='e' use-attribute-sets='#z'/></xsl:template>"),
+        code(
+            "<xsl:template match='/'><xsl:element name='e' use-attribute-sets='#z'/></xsl:template>"
+        ),
         "XTSE0710"
     );
     assert_eq!(
@@ -517,6 +523,12 @@ fn an_ignored_fallback_still_checks_its_use_when_conditions() {
             "<xsl:template match='/'><xsl:value-of><xsl:text>x</xsl:text><xsl:fallback>{inner}</xsl:fallback></xsl:value-of></xsl:template>"
         ))
     };
-    assert_eq!(fallback("<row xsl:use-when='invalid///xpath'/>"), "XPST0003");
-    assert_eq!(fallback("<xsl:text xsl:use-when='true()'>x</xsl:text>"), "XTSE0090");
+    assert_eq!(
+        fallback("<row xsl:use-when='invalid///xpath'/>"),
+        "XPST0003"
+    );
+    assert_eq!(
+        fallback("<xsl:text xsl:use-when='true()'>x</xsl:text>"),
+        "XTSE0090"
+    );
 }

@@ -661,7 +661,10 @@ fn a_character_map_overrides_an_imported_one_of_the_same_name() {
             r#"<xsl:import href="cmap.xsl"/><xsl:output method="xml" omit-xml-declaration="yes" use-character-maps="m"/><xsl:character-map name="m"><xsl:output-character character="$" string="high"/></xsl:character-map>{extra}<xsl:template match="/"><o>$</o></xsl:template>"#
         )
     };
-    assert_eq!(run(&main(""), "<r/>").unwrap(), "<o xmlns:f=\"urn:f\">high</o>");
+    assert_eq!(
+        run(&main(""), "<r/>").unwrap(),
+        "<o xmlns:f=\"urn:f\">high</o>"
+    );
     // Two maps with the same name and the same precedence still collide.
     let duplicate = main(
         r#"<xsl:character-map name="m"><xsl:output-character character="$" string="x"/></xsl:character-map>"#,
@@ -686,5 +689,19 @@ fn expose_reports_a_visibility_increase_before_a_missing_name_and_bad_prefixes_a
             r#"<xsl:expose component="variable" names="nope:*" visibility="public"/>"#
         ),
         Err("XTSE0020".into())
+    );
+}
+
+#[test]
+fn expose_with_component_star_cannot_name_specific_components() {
+    let declared = r#"<xsl:variable name="v" select="0" visibility="private"/>"#;
+    // Reported even though an earlier rule would otherwise raise XTSE3010.
+    assert_eq!(
+        expose_error(
+            declared,
+            r#"<xsl:expose component="variable" names="v" visibility="public"/>
+               <xsl:expose component="*" names="v" visibility="private"/>"#
+        ),
+        Err("XTSE3022".into())
     );
 }

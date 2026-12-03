@@ -166,8 +166,5 @@ fn node_pattern_does_not_match_attributes_on_the_child_axis() {
     let s = sheet(
         r##"<xsl:template match="/r"><out><xsl:apply-templates select="@id"/></out></xsl:template><xsl:template match="@*"><xsl:copy/></xsl:template><xsl:template match="node()"><wrong/></xsl:template>"##,
     );
-    assert_eq!(
-        transform(&s, "<r id='yes'/>").unwrap(),
-        "<out id=\"yes\"/>"
-    );
+    assert_eq!(transform(&s, "<r id='yes'/>").unwrap(), "<out id=\"yes\"/>");
 }

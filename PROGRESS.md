@@ -3563,3 +3563,37 @@ conformance claims. Smaller tested increments are committed independently.
   `xsl:copy` has no select and no context item.
 - The full all-feature Rust suite and all-target/all-feature Clippy pass. The
   external XSLT gate remains unavailable because its checkout is incomplete.
+
+## Handover: conformance work state
+
+Pinned W3C XSLT 3.0 suite at `/private/tmp/xslt-workloads/xslt30-test` (re-clone if
+`/tmp` was cleared). Gate: `python3 -I tools/conformance/run.py <suite> --baseline
+tools/conformance/baseline.json --skip-sets unicode-90,regex-classes > out.txt`; then
+refresh `baseline.json` (`passing_cases`) and the counts in
+`tools/conformance/README.md`. Current: 7,281 passing, 542 engine failures, 373
+harness errors, 4,825 profile exclusions. Clippy clean, all 106 test suites pass.
+
+Cautions:
+- Never raise `--max-steps` for unicode-90/regex-classes without a memory guard (it
+  froze the machine once).
+- Everything after `44d4802` is local and unpushed (about 63 commits); push only
+  when the owner asks.
+- Redirect `run.py` output to a file; run long cargo commands in the background.
+
+Largest remaining failing sets: output 33, use-package 26, outermost 26, error 26,
+accumulator 24, override 23, accept 15, result-document 15, as 13, copy 13,
+namespace 12, package 11.
+
+Next, small: accept-003 (XTSE0710), accept-004 (XTSE3030), expose-918/919/920
+(XTSE3010 on abstract components), expose-926 (XTSE3020), package-021err/022err
+(XTSE3050).
+
+Needs real features: streaming (`outermost`, streamable accumulators), node type
+annotations (`as-*`), `copy-accumulators`, json/adaptive output methods and raw-item
+output, text-based temporary trees (copy-0613..0627), package abstract-visibility
+rules (override-*, accept-9xx, package-914*), XTDE2220 merge sortedness, XTSE3450
+static-variable consistency, XML 1.1/utf-16 encodings.
+
+Open owner decisions: (1) may DTD input be parsed (internal subsets, no external
+entity resolution)? It blocks about 70 harness errors plus use-when-0136, copy-1201
+and copy-1202. (2) When to push.

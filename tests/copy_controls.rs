@@ -166,10 +166,7 @@ fn copying_a_document_constructs_document_content_before_insertion() {
     let source = sheet(
         r#"<xsl:template match="/"><out><xsl:copy><child/><xsl:on-empty><unused/></xsl:on-empty></xsl:copy></out></xsl:template>"#,
     );
-    assert_eq!(
-        transform(&source, "<r/>").unwrap(),
-        "<out><child/></out>"
-    );
+    assert_eq!(transform(&source, "<r/>").unwrap(), "<out><child/></out>");
     let source = sheet(
         r#"<xsl:template match="/"><xsl:variable name="v" as="document-node()"><xsl:copy><child/></xsl:copy></xsl:variable><out><xsl:value-of select="count($v/child)"/></out></xsl:template>"#,
     );

@@ -128,8 +128,7 @@ fn record_streaming_emits_one_preamble_for_all_records() {
     let stats = s
         .stream_records(Cursor::new("<s><n/><n/></s>"), &mut output, &options)
         .unwrap();
-    let expected =
-        "\u{feff}<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?><r/><r/>";
+    let expected = "\u{feff}<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?><r/><r/>";
     assert_eq!(output, expected.as_bytes());
     assert_eq!(stats.output_bytes, expected.len());
 }

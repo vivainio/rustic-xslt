@@ -151,8 +151,5 @@ fn unused_extension_namespace_declarations_are_excluded_from_results() {
 #[test]
 fn literal_result_extension_declarations_apply_only_in_their_scope() {
     let source = r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:ext="urn:extension"><xsl:output omit-xml-declaration="yes"/><xsl:template match="/"><out xsl:extension-element-prefixes="ext"><child/></out></xsl:template></xsl:stylesheet>"#;
-    assert_eq!(
-        transform(source, "<r/>").unwrap(),
-        "<out><child/></out>"
-    );
+    assert_eq!(transform(source, "<r/>").unwrap(), "<out><child/></out>");
 }
