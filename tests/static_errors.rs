@@ -491,3 +491,21 @@ fn key_names_attribute_sets_and_aliases_use_their_specific_codes() {
         "XTSE0810"
     );
 }
+
+#[test]
+fn standalone_and_doctype_need_a_single_root_element() {
+    let run = |output: &str, body: &str| {
+        Stylesheet::compile(&format!(
+            r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output {output}/><xsl:template match="/">{body}</xsl:template></xsl:stylesheet>"#
+        ))
+        .unwrap()
+        .transform("<r/>")
+        .err()
+        .map(|e| e.code)
+        .unwrap_or_default()
+    };
+    assert_eq!(run(r#"standalone="yes""#, "<a/><a/>"), "SEPM0004");
+    assert_eq!(run(r#"doctype-system="x.dtd""#, "<a/><a/>"), "SEPM0004");
+    assert_eq!(run(r#"standalone="yes""#, "<a/>"), "");
+    assert_eq!(run("", "<a/><a/>"), "");
+}

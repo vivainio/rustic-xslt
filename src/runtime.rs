@@ -1638,6 +1638,27 @@ fn execute<'a>(
     if let Some(media) = &sheet.media_type {
         crate::result::validate_media_type(media)?;
     }
+    if declaration
+        && !result.is_empty()
+        && !sheet.text_output
+        && sheet.markup != crate::result::Markup::Html
+        && (sheet.standalone.is_some()
+            || sheet.doctype.as_ref().is_some_and(|d| d.system.is_some()))
+        && roxmltree::Document::parse_with_options(
+            &result,
+            roxmltree::ParsingOptions {
+                allow_dtd: true,
+                ..Default::default()
+            },
+        )
+        .is_err()
+    {
+        return Err(Diagnostic::new(
+            "SEPM0004",
+            "standalone or doctype-system requires a well-formed document with one root element",
+            "run",
+        ));
+    }
     if declaration {
         let mut prefix = String::new();
         if sheet.byte_order_mark && sheet.encoding == crate::result::Encoding::Utf8 {
