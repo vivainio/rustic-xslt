@@ -459,3 +459,15 @@ fn schema_attributes_on_literal_result_elements_are_static_errors() {
         .is_ok()
     );
 }
+
+#[test]
+fn a_value_that_is_not_a_pattern_is_xtse0340() {
+    assert_eq!(
+        code("<xsl:template match='/'><xsl:number count='2+2'/></xsl:template>"),
+        "XTSE0340"
+    );
+    assert_eq!(
+        code("<xsl:template match='processing-instruction(a:b)'/>"),
+        "XTSE0340"
+    );
+}

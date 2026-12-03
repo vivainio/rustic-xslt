@@ -728,6 +728,15 @@ fn with_module_base<T>(base: Option<String>, f: impl FnOnce() -> T) -> T {
 }
 /// Out of line: `binding` sits on the deeply recursive compile path, so its frame stays small.
 #[inline(never)]
+/// A `count` or `from` value that is not a pattern is XTSE0340, whatever the parser called it.
+fn invalid_pattern_code(n: Node<'_, '_>, e: Diagnostic) -> Diagnostic {
+    if matches!(e.code.as_str(), "RUST_XSLT_UNSUPPORTED" | "XPST0003") {
+        static_error(n, "XTSE0340", e.message)
+    } else {
+        e
+    }
+}
+
 fn binding_base_uri(n: Node<'_, '_>) -> Option<Box<str>> {
     stylesheet_base_uri(n).map(String::into_boxed_str)
 }
@@ -2921,7 +2930,10 @@ fn body(
                         };
                         let pattern = |name: &str| {
                             n.attribute(name)
-                                .map(|p| crate::pattern::parse(p, namespaces(n), xslt_version(n)))
+                                .map(|p| {
+                                    crate::pattern::parse(p, namespaces(n), xslt_version(n))
+                                        .map_err(|e| invalid_pattern_code(n, e))
+                                })
                                 .transpose()
                         };
                         let optional_avt = |name: &str| -> Result<Vec<Expr>, Diagnostic> {
@@ -4781,7 +4793,10 @@ fn declarations(
                 }
                 let p = n
                     .attribute("match")
-                    .map(|p| crate::pattern::parse(p, namespaces(n), xslt_version(n)))
+                    .map(|p| {
+                        crate::pattern::parse(p, namespaces(n), xslt_version(n))
+                            .map_err(|e| invalid_pattern_code(n, e))
+                    })
                     .transpose()?;
                 let id = n
                     .attribute("name")
