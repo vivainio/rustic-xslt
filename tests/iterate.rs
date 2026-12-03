@@ -72,3 +72,34 @@ fn xsl_fallback_inside_a_known_instruction_does_nothing() {
     );
     assert_eq!(got.unwrap(), "123");
 }
+
+#[test]
+fn break_and_next_iteration_must_be_in_tail_position() {
+    let sheet = |body: &str| {
+        format!(
+            r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:template match="/"><xsl:iterate select="1 to 3">{body}</xsl:iterate></xsl:template></xsl:stylesheet>"#
+        )
+    };
+    for body in [
+        r#"<xsl:if test=". gt 1"><xsl:break/></xsl:if><x/>"#,
+        r#"<e><xsl:break/></e>"#,
+        r#"<xsl:for-each select="1"><xsl:next-iteration/></xsl:for-each>"#,
+    ] {
+        assert_eq!(
+            rust_xslt::Stylesheet::compile(&sheet(body))
+                .unwrap_err()
+                .code,
+            "XTSE3120",
+            "{body}"
+        );
+    }
+    for body in [
+        r#"<x/><xsl:if test=". gt 1"><xsl:break/></xsl:if>"#,
+        r#"<xsl:choose><xsl:when test=". gt 1"><xsl:break/></xsl:when><xsl:otherwise><xsl:next-iteration/></xsl:otherwise></xsl:choose>"#,
+    ] {
+        assert!(
+            rust_xslt::Stylesheet::compile(&sheet(body)).is_ok(),
+            "{body}"
+        );
+    }
+}

@@ -373,6 +373,50 @@ fn has_following_content(n: Node<'_, '_>) -> bool {
             || c.is_text() && !xml_space(c.text().unwrap_or_default())
     })
 }
+/// Whether an `xsl:break` or `xsl:next-iteration` is in a tail position of its `xsl:iterate`:
+/// nothing follows it, and every enclosing instruction up to the iterate is an `xsl:if` or
+/// `xsl:choose` (with its branches) that is itself last.
+fn in_tail_position(n: Node<'_, '_>) -> bool {
+    let is_xsl = |node: Node<'_, '_>, names: &[&str]| {
+        node.is_element()
+            && node.tag_name().namespace() == Some(XSL)
+            && names.contains(&node.tag_name().name())
+    };
+    let mut current = n;
+    loop {
+        // The branches of an xsl:choose are alternatives, not following content.
+        if !is_xsl(current, &["when", "otherwise", "catch"]) && has_following_content(current) {
+            return false;
+        }
+        let Some(parent) = current.parent_element() else {
+            return false;
+        };
+        if is_xsl(parent, &["iterate"]) {
+            return true;
+        }
+        if !is_xsl(
+            parent,
+            &["if", "choose", "when", "otherwise", "try", "catch"],
+        ) {
+            return false;
+        }
+        current = parent;
+    }
+}
+/// Record the first misplaced `xsl:break` / `xsl:next-iteration` of the current iterate body.
+fn note_tail_position(n: Node<'_, '_>) {
+    if !in_tail_position(n) {
+        PENDING_TAIL_ERROR.with(|pending| {
+            pending.borrow_mut().get_or_insert_with(|| {
+                static_error(
+                    n,
+                    "XTSE3120",
+                    "xsl:break and xsl:next-iteration must be in tail position of the xsl:iterate body",
+                )
+            });
+        });
+    }
+}
 /// Every element name XSLT 3.0 defines (an XSLT element outside this list is simply invalid).
 const KNOWN_XSLT_ELEMENTS: &[&str] = &[
     "accept",
@@ -1411,6 +1455,10 @@ fn constant_expr(value: &xpath::Value<'_>) -> Option<xpath::Expr> {
 thread_local! {
     /// Depth of lexically enclosing xsl:iterate instructions.
     static ITERATE_DEPTH: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// A misplaced xsl:break or xsl:next-iteration, reported once the iterate body has been
+    /// compiled so that other errors in the body come first.
+    static PENDING_TAIL_ERROR: std::cell::RefCell<Option<Diagnostic>> =
+        const { std::cell::RefCell::new(None) };
     /// Values supplied by the caller for static `xsl:param` declarations.
     pub(crate) static STATIC_OVERRIDES: std::cell::RefCell<std::collections::BTreeMap<String, xpath::Value<'static>>> =
         const { std::cell::RefCell::new(std::collections::BTreeMap::new()) };
@@ -3194,8 +3242,15 @@ fn body(
                         }
                         hoist_body_bindings(&mut params, &mut out);
                         ITERATE_DEPTH.with(|d| d.set(d.get() + 1));
+                        let outer_pending = PENDING_TAIL_ERROR.with(|p| p.borrow_mut().take());
                         let iterated = body(n, depth + 1, false);
+                        let tail_error = PENDING_TAIL_ERROR.with(|p| p.replace(outer_pending));
                         ITERATE_DEPTH.with(|d| d.set(d.get() - 1));
+                        if iterated.is_ok()
+                            && let Some(error) = tail_error
+                        {
+                            return Err(error);
+                        }
                         out.push(Instruction::Iterate {
                             select: expr(n, required(n, "select")?)?,
                             params,
@@ -3210,20 +3265,15 @@ fn body(
                             "xsl:next-iteration and xsl:break must be inside xsl:iterate",
                         ));
                     }
-                    "next-iteration" | "break" if has_following_content(n) => {
-                        return Err(static_error(
-                            n,
-                            "XTSE3120",
-                            "xsl:break and xsl:next-iteration must be the last instruction",
-                        ));
-                    }
                     "next-iteration" => {
+                        note_tail_position(n);
                         attrs(n, &[])?;
                         let mut params = with_params(n, depth, false)?;
                         hoist_body_bindings(&mut params, &mut out);
                         out.push(Instruction::NextIteration(params));
                     }
                     "break" => {
+                        note_tail_position(n);
                         attrs(n, &["select"])?;
                         out.push(Instruction::Break(match n.attribute("select") {
                             Some(s) => {
