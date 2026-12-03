@@ -509,3 +509,14 @@ fn standalone_and_doctype_need_a_single_root_element() {
     assert_eq!(run(r#"standalone="yes""#, "<a/>"), "");
     assert_eq!(run("", "<a/><a/>"), "");
 }
+
+#[test]
+fn an_ignored_fallback_still_checks_its_use_when_conditions() {
+    let fallback = |inner: &str| {
+        code(&format!(
+            "<xsl:template match='/'><xsl:value-of><xsl:text>x</xsl:text><xsl:fallback>{inner}</xsl:fallback></xsl:value-of></xsl:template>"
+        ))
+    };
+    assert_eq!(fallback("<row xsl:use-when='invalid///xpath'/>"), "XPST0003");
+    assert_eq!(fallback("<xsl:text xsl:use-when='true()'>x</xsl:text>"), "XTSE0090");
+}

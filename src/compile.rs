@@ -1703,6 +1703,24 @@ fn prescan_static(
     Ok(())
 }
 /// Whether a `use-when` condition on this element excludes it.
+/// An ignored `xsl:fallback` is never compiled, but its `use-when` conditions are still
+/// evaluated, and an XSLT-namespaced attribute on an XSLT element is still an error.
+#[inline(never)]
+fn check_ignored_fallback(fallback: Node<'_, '_>) -> Result<(), Diagnostic> {
+    for element in fallback.descendants().filter(|d| d.is_element()) {
+        if element.tag_name().namespace() == Some(XSL)
+            && element.attributes().any(|a| a.namespace() == Some(XSL))
+        {
+            return Err(static_error(
+                element,
+                "XTSE0090",
+                "an XSLT element cannot carry an XSLT-namespaced attribute",
+            ));
+        }
+        use_when_excludes(element)?;
+    }
+    Ok(())
+}
 fn use_when_excludes(n: Node<'_, '_>) -> Result<bool, Diagnostic> {
     let condition = if n.tag_name().namespace() == Some(XSL) {
         // `attribute(name)` ignores namespaces, so pick the unprefixed one explicitly.
@@ -2518,6 +2536,7 @@ fn body(
                 && n.tag_name().name() == "fallback"
                 && parent.tag_name().namespace() == Some(XSL)
             {
+                check_ignored_fallback(n)?;
                 continue;
             }
             if n.tag_name().namespace() == Some(XSL) {
