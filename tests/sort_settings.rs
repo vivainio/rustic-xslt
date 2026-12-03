@@ -71,3 +71,22 @@ fn stable_is_a_checked_boolean_avt_on_the_first_key_only() {
         "XPST0008"
     );
 }
+
+#[test]
+fn numbers_sort_numerically_without_a_data_type_and_mixed_types_are_an_error() {
+    let sheet = |items: &str| {
+        format!(
+            r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output method="text"/><xsl:template match="/"><xsl:for-each select="{items}"><xsl:sort select="."/><xsl:value-of select="."/>,</xsl:for-each></xsl:template></xsl:stylesheet>"#
+        )
+    };
+    let out = rust_xslt::Stylesheet::compile(&sheet("(10, 9, 100, 2)"))
+        .unwrap()
+        .transform("<d/>")
+        .unwrap();
+    assert_eq!(out, "2,9,10,100,");
+    let error = rust_xslt::Stylesheet::compile(&sheet("(1 to 3, 'fred')"))
+        .unwrap()
+        .transform("<d/>")
+        .unwrap_err();
+    assert_eq!(error.code, "XTDE1030");
+}

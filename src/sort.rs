@@ -6,12 +6,15 @@ use crate::{
 };
 use std::cmp::Ordering;
 enum Key {
+    /// An empty key sequence sorts before every value.
+    Empty,
     Number(f64),
     Text(String),
 }
 /// A sort key's settings after attribute value templates have been evaluated.
 struct Settings {
     numeric: bool,
+    typed: bool,
     descending: bool,
     case_order: String,
     collation: Option<Collation>,
@@ -25,6 +28,7 @@ fn resolve<'a>(
 ) -> Result<Settings, Diagnostic> {
     let mut settings = Settings {
         numeric: sort.numeric,
+        typed: sort.typed && sort.dynamic.data_type.is_none(),
         descending: sort.descending,
         case_order: sort.case_order.clone(),
         collation: sort.collation,
@@ -76,6 +80,9 @@ fn resolve<'a>(
 }
 fn compare(a: &Key, b: &Key, case: &str, collation: Option<Collation>) -> Ordering {
     match (a, b) {
+        (Key::Empty, Key::Empty) => Ordering::Equal,
+        (Key::Empty, _) => Ordering::Less,
+        (_, Key::Empty) => Ordering::Greater,
         (Key::Number(a), Key::Number(b)) => match (a.is_nan(), b.is_nan()) {
             (true, true) => Ordering::Equal,
             (true, false) => Ordering::Less,
@@ -164,10 +171,27 @@ pub(crate) fn order<'a>(
             row.push(if setting.numeric {
                 Key::Number(s.trim().parse().unwrap_or(f64::NAN))
             } else {
-                Key::Text(s)
+                // Without data-type the keys are typed values: numbers sort numerically.
+                match v.first().map(xpath::atomize) {
+                    None if setting.typed => Key::Empty,
+                    Some(xpath::Item::Number(n)) if setting.typed => Key::Number(n.double()),
+                    _ => Key::Text(s),
+                }
             });
         }
         keys.push(row);
+    }
+    // Numbers and strings in one key column cannot be compared (XTDE1030).
+    for column in 0..sorts.len() {
+        let numbers = keys.iter().any(|row| matches!(row[column], Key::Number(_)));
+        let text = keys.iter().any(|row| matches!(row[column], Key::Text(_)));
+        if numbers && text && !settings[column].numeric {
+            return Err(Diagnostic::new(
+                "XTDE1030",
+                "sort key values of different types cannot be compared",
+                "run",
+            ));
+        }
     }
     let mut order: Vec<_> = (0..size).collect();
     let mut spare = order.clone();

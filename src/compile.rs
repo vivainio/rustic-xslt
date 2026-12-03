@@ -181,6 +181,8 @@ pub(crate) struct Sort {
     pub collation: Option<crate::collation::Collation>,
     pub select: Expr,
     pub numeric: bool,
+    /// No data-type was given: key values keep their types (numbers sort numerically).
+    pub typed: bool,
     pub descending: bool,
     pub case_order: String,
 }
@@ -2298,6 +2300,7 @@ fn sort_key(
             (None, None) => expr(c, c.attribute("select").unwrap_or("."))?,
         },
         numeric,
+        typed: c.attribute("data-type").is_none(),
         descending,
         case_order: case_order.into(),
         collation,
