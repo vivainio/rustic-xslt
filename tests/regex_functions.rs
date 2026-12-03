@@ -149,3 +149,21 @@ fn backreferences_use_the_backtracking_matcher() {
     assert!(sheet("matches('a', '(a)\\2')").transform("<r/>").is_err());
     assert!(sheet("matches('a', '(a')").transform("<r/>").is_err());
 }
+
+#[test]
+fn a_multi_character_escape_cannot_be_a_range_end_point() {
+    let run = |pattern: &str| {
+        let sheet = format!(
+            r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output method="text"/><xsl:template match="/"><xsl:value-of select="matches('x', '{pattern}')"/></xsl:template></xsl:stylesheet>"#
+        );
+        rust_xslt::Stylesheet::compile(&sheet)
+            .unwrap()
+            .transform("<d/>")
+    };
+    for pattern in [r"[6-\s]", r"[\s-9]", r"[a-\d]"] {
+        assert_eq!(run(pattern).unwrap_err().code, "FORX0002", "{pattern}");
+    }
+    for pattern in [r"[-\s]", r"[\s-]", r"[a\-\s]", r"[a-z\s]"] {
+        assert!(run(pattern).is_ok(), "{pattern}");
+    }
+}

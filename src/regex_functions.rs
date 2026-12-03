@@ -172,6 +172,24 @@ fn compile_fast(pattern: &str, flags: &str, budget: &mut Budget) -> Result<Regex
                 '\\' => {
                     let escaped = *chars.get(i).ok_or_else(invalid)?;
                     i += 1;
+                    if class > 0
+                        && matches!(
+                            escaped,
+                            's' | 'S' | 'w' | 'W' | 'i' | 'I' | 'c' | 'C' | 'd' | 'D' | 'p' | 'P'
+                        )
+                    {
+                        // A multi-character escape cannot be an end point of a range.
+                        let backslash = i - 2;
+                        let after_range = backslash >= 2
+                            && chars[backslash - 1] == '-'
+                            && !matches!(chars[backslash - 2], '[' | '^' | '\\');
+                        let before_range = !matches!(escaped, 'p' | 'P')
+                            && chars.get(i) == Some(&'-')
+                            && !matches!(chars.get(i + 1), Some(']') | Some('[') | None);
+                        if after_range || before_range {
+                            return Err(invalid());
+                        }
+                    }
                     match escaped {
                         'i' | 'I' | 'c' | 'C' => {
                             result.push('[');
