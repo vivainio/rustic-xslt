@@ -22,9 +22,10 @@ fn regex_groups_and_flags_are_available_to_the_matching_body() {
 }
 #[test]
 fn analyze_string_errors() {
+    // XSLT 3.0 allows a pattern that matches the empty string; the segments are numbered.
     assert_eq!(
-        run(r#"<xsl:analyze-string select="'a'" regex="x*"><xsl:matching-substring/></xsl:analyze-string>"#, "<r/>").unwrap_err().code,
-        "XTDE1150"
+        run(r#"<xsl:analyze-string select="'ab'" regex="x*"><xsl:matching-substring>[<xsl:value-of select="position(), last()" separator="/"/>]</xsl:matching-substring><xsl:non-matching-substring>(<xsl:value-of select="."/>)</xsl:non-matching-substring></xsl:analyze-string>"#, "<r/>").unwrap(),
+        "[1/5](a)[3/5](b)[5/5]"
     );
     assert_eq!(
         run(r#"<xsl:analyze-string select="'a'" regex="a"/>"#, "<r/>")

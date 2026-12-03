@@ -462,9 +462,7 @@ pub(crate) fn analyze(
     budget: &mut Budget,
 ) -> Result<Vec<Segment>, Diagnostic> {
     let regex = compile(pattern, flags, budget)?;
-    if regex.is_match("", budget)? {
-        return Err(error("XTDE1150", "pattern matches an empty string"));
-    }
+    // XSLT 3.0 allows a pattern that matches the empty string (XTDE1150 was dropped).
     budget.charge(
         input
             .len()

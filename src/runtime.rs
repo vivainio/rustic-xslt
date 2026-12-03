@@ -3587,7 +3587,8 @@ fn run_tasks_inner<'a>(
                                     }
                                     error
                                 })?;
-                        for segment in segments.into_iter().rev() {
+                        let total = segments.len();
+                        for (index, segment) in segments.into_iter().enumerate().rev() {
                             let (body, text, groups) = match segment {
                                 crate::regex_functions::Segment::Match(groups) => {
                                     (matching, groups[0].clone(), groups)
@@ -3605,10 +3606,11 @@ fn run_tasks_inner<'a>(
                                 body,
                                 0,
                                 Frame {
+                                    // The segments form the sequence the instruction iterates.
                                     focus: Focus {
                                         item: Item::String(text),
-                                        position: 1,
-                                        size: 1,
+                                        position: index + 1,
+                                        size: total,
                                     },
                                     env: Rc::new(inner),
                                     depth: depth + 1,
