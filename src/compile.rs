@@ -3953,7 +3953,14 @@ fn set_names(n: Node<'_, '_>, value: &str) -> Result<Vec<String>, Diagnostic> {
     value
         .split([' ', '\t', '\r', '\n'])
         .filter(|s| !s.is_empty())
-        .map(|s| component_name(n, s))
+        .map(|s| {
+            component_name(n, s).map_err(|mut e| {
+                if e.code == "XTSE0020" {
+                    e.code = "XTSE0710".into();
+                }
+                e
+            })
+        })
         .collect()
 }
 fn default_mode(n: Node<'_, '_>) -> Result<String, Diagnostic> {
@@ -4268,9 +4275,13 @@ fn add_namespace_alias(
                 n.lookup_namespace_uri(None).unwrap_or("").to_owned(),
             ));
         }
-        let uri = n.lookup_namespace_uri(Some(prefix)).ok_or_else(|| {
-            static_error(n, "XTSE0812", format!("unbound namespace prefix: {prefix}"))
-        })?;
+        let uri = if prefix == "xml" {
+            "http://www.w3.org/XML/1998/namespace"
+        } else {
+            n.lookup_namespace_uri(Some(prefix)).ok_or_else(|| {
+                static_error(n, "XTSE0812", format!("unbound namespace prefix: {prefix}"))
+            })?
+        };
         Ok((prefix.to_owned(), uri.to_owned()))
     };
     let (_, literal) = resolve("stylesheet-prefix")?;

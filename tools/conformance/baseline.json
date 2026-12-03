@@ -7656,6 +7656,10 @@
     ],
     [
       "error",
+      "error-0710d"
+    ],
+    [
+      "error",
       "error-0720a"
     ],
     [
@@ -7721,6 +7725,10 @@
     [
       "error",
       "error-0810a"
+    ],
+    [
+      "error",
+      "error-0810b"
     ],
     [
       "error",
@@ -7976,11 +7984,19 @@
     ],
     [
       "error",
+      "error-1260c"
+    ],
+    [
+      "error",
       "error-1260d"
     ],
     [
       "error",
       "error-1260e"
+    ],
+    [
+      "error",
+      "error-1260f"
     ],
     [
       "error",
@@ -15608,6 +15624,10 @@
     ],
     [
       "namespace-alias",
+      "namespace-alias-1905"
+    ],
+    [
+      "namespace-alias",
       "namespace-alias-1906"
     ],
     [
@@ -15625,6 +15645,10 @@
     [
       "namespace-alias",
       "namespace-alias-1910"
+    ],
+    [
+      "namespace-alias",
+      "namespace-alias-2613"
     ],
     [
       "namespace-alias",

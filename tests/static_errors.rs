@@ -471,3 +471,22 @@ fn a_value_that_is_not_a_pattern_is_xtse0340() {
         "XTSE0340"
     );
 }
+
+#[test]
+fn key_names_attribute_sets_and_aliases_use_their_specific_codes() {
+    assert_eq!(
+        code("<xsl:template match='/'><xsl:value-of select=\"key('bad:k', 1)\"/></xsl:template>"),
+        "XTDE1260"
+    );
+    assert_eq!(
+        code("<xsl:template match='/'><xsl:element name='e' use-attribute-sets='#z'/></xsl:template>"),
+        "XTSE0710"
+    );
+    assert_eq!(
+        code_with_head(
+            r#"version="3.0" xmlns:a="urn:x" xmlns:b="urn:x" xmlns:c="urn:c""#,
+            r#"<xsl:namespace-alias stylesheet-prefix="a" result-prefix="c"/><xsl:namespace-alias stylesheet-prefix="b" result-prefix="xml"/>"#
+        ),
+        "XTSE0810"
+    );
+}

@@ -1114,7 +1114,13 @@ impl Parser {
                 && let Some(Expr::String(key_name)) = args.first_mut()
                 && key_name.contains(':')
             {
-                *key_name = crate::qname::resolve(key_name.trim(), &self.namespaces, "FOCA0002")?;
+                *key_name = crate::qname::resolve(key_name.trim(), &self.namespaces, "FOCA0002")
+                    .map_err(|mut e| {
+                        if e.code == "XTSE0280" {
+                            e.code = "XTDE1260".into();
+                        }
+                        e
+                    })?;
             }
             if matches!(local.as_str(), "accumulator-before" | "accumulator-after") {
                 args[0] = Expr::StaticName(
