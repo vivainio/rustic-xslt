@@ -19444,6 +19444,10 @@
     ],
     [
       "regex",
+      "regex-022"
+    ],
+    [
+      "regex",
       "regex-023"
     ],
     [
@@ -22536,6 +22540,10 @@
     ],
     [
       "regex-syntax",
+      "regex-syntax-0732"
+    ],
+    [
+      "regex-syntax",
       "regex-syntax-0733"
     ],
     [
@@ -22549,6 +22557,10 @@
     [
       "regex-syntax",
       "regex-syntax-0736"
+    ],
+    [
+      "regex-syntax",
+      "regex-syntax-0737"
     ],
     [
       "regex-syntax",
