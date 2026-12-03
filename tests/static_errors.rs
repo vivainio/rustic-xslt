@@ -441,3 +441,21 @@ fn apply_templates_without_select_needs_a_node_context_item() {
         .unwrap_err();
     assert_eq!(error.code, "XTTE0510");
 }
+
+#[test]
+fn schema_attributes_on_literal_result_elements_are_static_errors() {
+    let lre = |attrs: &str| code(&format!("<xsl:template match='/'><out {attrs}/></xsl:template>"));
+    assert_eq!(lre(r#"xsl:banana="3""#), "XTSE0805");
+    assert_eq!(lre(r#"xsl:type="xs:untyped""#), "XTSE1660");
+    assert_eq!(lre(r#"xsl:validation="strict""#), "XTSE1660");
+    assert_eq!(
+        code_with_head(r#"version="3.0" default-validation="strict""#, ""),
+        "XTSE1660"
+    );
+    assert!(
+        Stylesheet::compile(
+            r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:template match="/"><out xsl:validation="strip"/></xsl:template></xsl:stylesheet>"#
+        )
+        .is_ok()
+    );
+}

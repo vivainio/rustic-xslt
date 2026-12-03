@@ -3776,7 +3776,32 @@ fn body(
                         {
                             continue;
                         }
-                        return Err(error(n, "unsupported XSLT attribute on literal result"));
+                        match a.name() {
+                            "type" => {
+                                return Err(static_error(
+                                    n,
+                                    "XTSE1660",
+                                    "xsl:type needs a schema-aware processor",
+                                ))
+                            }
+                            "validation" | "default-validation" => {
+                                if matches!(a.value(), "strip" | "preserve" | "lax") {
+                                    continue;
+                                }
+                                return Err(static_error(
+                                    n,
+                                    "XTSE1660",
+                                    "validation needs a schema-aware processor",
+                                ));
+                            }
+                            _ => {
+                                return Err(static_error(
+                                    n,
+                                    "XTSE0805",
+                                    format!("unknown XSLT attribute on literal result: {}", a.name()),
+                                ))
+                            }
+                        }
                     }
                     attributes.push((
                         crate::result::attribute_name(n, a.name(), a.namespace()),
@@ -6632,6 +6657,15 @@ fn module_version<'a>(root: Node<'a, '_>) -> Result<&'a str, Diagnostic> {
             return Err(error(
                 root,
                 "expected xsl:stylesheet, xsl:transform or xsl:package",
+            ));
+        }
+        if let Some(v) = root.attribute("default-validation")
+            && !matches!(v.trim(), "strip" | "preserve" | "lax")
+        {
+            return Err(static_error(
+                root,
+                "XTSE1660",
+                "default-validation needs a schema-aware processor",
             ));
         }
         if root.tag_name().name() == "package" {

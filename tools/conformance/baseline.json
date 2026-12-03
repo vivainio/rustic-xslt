@@ -7688,6 +7688,10 @@
     ],
     [
       "error",
+      "error-0805a"
+    ],
+    [
+      "error",
       "error-0808a"
     ],
     [
@@ -8172,11 +8176,23 @@
     ],
     [
       "error",
+      "error-1660a"
+    ],
+    [
+      "error",
       "error-1660b"
     ],
     [
       "error",
       "error-1660c"
+    ],
+    [
+      "error",
+      "error-1660d"
+    ],
+    [
+      "error",
+      "error-1660e"
     ],
     [
       "error",
@@ -12309,6 +12325,14 @@
     [
       "lre",
       "lre-019"
+    ],
+    [
+      "lre",
+      "lre-020"
+    ],
+    [
+      "lre",
+      "lre-021"
     ],
     [
       "lre",
@@ -25451,6 +25475,10 @@
       "shadow-007"
     ],
     [
+      "shadow",
+      "shadow-008"
+    ],
+    [
       "snapshot",
       "snapshot-0101a"
     ],
@@ -27632,6 +27660,10 @@
     ],
     [
       "use-when",
+      "use-when-0226"
+    ],
+    [
+      "use-when",
       "use-when-0227"
     ],
     [
@@ -27745,6 +27777,10 @@
     [
       "validation",
       "validation-0103b"
+    ],
+    [
+      "validation",
+      "validation-0104"
     ],
     [
       "validation",
