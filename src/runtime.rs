@@ -3577,7 +3577,16 @@ fn run_tasks_inner<'a>(
                         let pattern = parts(regex, &focus, &env, budget, sheet.backwards)?;
                         let flags = parts(flags, &focus, &env, budget, sheet.backwards)?;
                         let segments =
-                            crate::regex_functions::analyze(&input, &pattern, &flags, budget)?;
+                            crate::regex_functions::analyze(&input, &pattern, &flags, budget)
+                                .map_err(|mut error| {
+                                    // The instruction has its own codes for bad patterns and flags.
+                                    match error.code.as_str() {
+                                        "FORX0002" => error.code = "XTDE1140".into(),
+                                        "FORX0001" => error.code = "XTDE1145".into(),
+                                        _ => {}
+                                    }
+                                    error
+                                })?;
                         for segment in segments.into_iter().rev() {
                             let (body, text, groups) = match segment {
                                 crate::regex_functions::Segment::Match(groups) => {

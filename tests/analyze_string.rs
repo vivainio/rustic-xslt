@@ -35,3 +35,19 @@ fn analyze_string_errors() {
     assert!(run(r#"<xsl:analyze-string select="'a'" regex="("><xsl:matching-substring/></xsl:analyze-string>"#, "<r/>").is_err());
     assert!(run(r#"<xsl:analyze-string select="(1,2)" regex="a"><xsl:matching-substring/></xsl:analyze-string>"#, "<r/>").is_err());
 }
+
+#[test]
+fn the_instruction_reports_bad_patterns_and_flags_with_its_own_codes() {
+    let run = |attributes: &str| {
+        let sheet = format!(
+            r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:template match="/"><xsl:analyze-string select="'abc'" {attributes}><xsl:matching-substring>x</xsl:matching-substring></xsl:analyze-string></xsl:template></xsl:stylesheet>"#
+        );
+        rust_xslt::Stylesheet::compile(&sheet)
+            .unwrap()
+            .transform("<d/>")
+            .unwrap_err()
+            .code
+    };
+    assert_eq!(run(r#"regex="(""#), "XTDE1140");
+    assert_eq!(run(r#"regex="a" flags="z""#), "XTDE1145");
+}
