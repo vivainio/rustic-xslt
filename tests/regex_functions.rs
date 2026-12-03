@@ -167,3 +167,18 @@ fn a_multi_character_escape_cannot_be_a_range_end_point() {
         assert!(run(pattern).is_ok(), "{pattern}");
     }
 }
+
+#[test]
+fn a_negated_class_with_subtraction_subtracts_after_negating() {
+    // [^cde-[ag]] is "any character but c, d, e; then without a and g".
+    for (expr, expected) in [
+        ("matches('b', '^[^cde-[ag]]$')", "true"),
+        ("matches('a', '^[^cde-[ag]]$')", "false"),
+        ("matches('c', '^[^cde-[ag]]$')", "false"),
+        ("matches('x', '^[a-z-[aeiou]]$')", "true"),
+        ("matches('e', '^[a-z-[aeiou]]$')", "false"),
+    ] {
+        let out = sheet(expr).transform("<d/>").unwrap();
+        assert_eq!(out, expected, "{expr}");
+    }
+}

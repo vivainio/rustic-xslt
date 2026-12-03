@@ -143,6 +143,27 @@ fn reject_repeated_quantifiers(chars: &[char]) -> Result<(), Diagnostic> {
     }
     Ok(())
 }
+/// Whether the character class whose body starts at `start` contains a subtraction `-[...]`.
+fn has_subtraction(chars: &[char], start: usize) -> bool {
+    let mut depth = 1usize;
+    let mut j = start;
+    while j < chars.len() {
+        match chars[j] {
+            '\\' => j += 1,
+            '[' => depth += 1,
+            ']' => {
+                depth -= 1;
+                if depth == 0 {
+                    return false;
+                }
+            }
+            '-' if depth == 1 && chars.get(j + 1) == Some(&'[') => return true,
+            _ => {}
+        }
+        j += 1;
+    }
+    false
+}
 fn compile_fast(pattern: &str, flags: &str, budget: &mut Budget) -> Result<Regex, Diagnostic> {
     for flag in flags.chars() {
         budget.tick()?;
@@ -162,6 +183,7 @@ fn compile_fast(pattern: &str, flags: &str, budget: &mut Budget) -> Result<Regex
         let mut i = 0;
         let mut class = 0usize;
         let mut groups = 0usize;
+        let mut wrapped = false;
         while i < chars.len() {
             let c = chars[i];
             i += 1;
@@ -263,6 +285,11 @@ fn compile_fast(pattern: &str, flags: &str, budget: &mut Budget) -> Result<Regex
                         return Err(invalid());
                     }
                     class += 1;
+                    if class == 1 && chars.get(i) == Some(&'^') && has_subtraction(&chars, i) {
+                        // `[^a-[b]]` is "not a, then minus b": keep the negation inside.
+                        wrapped = true;
+                        result.push('[');
+                    }
                     result.push(c);
                 }
                 ']' => {
@@ -276,6 +303,10 @@ fn compile_fast(pattern: &str, flags: &str, budget: &mut Budget) -> Result<Regex
                     // Subtraction needs a minuend inside the class.
                     if i < 2 || matches!(chars[i - 2], '[' | '^') {
                         return Err(invalid());
+                    }
+                    if class == 1 && wrapped {
+                        result.push(']');
+                        wrapped = false;
                     }
                     result.push_str("--");
                 }
