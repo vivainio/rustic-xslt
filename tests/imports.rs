@@ -668,3 +668,23 @@ fn a_character_map_overrides_an_imported_one_of_the_same_name() {
     );
     assert_eq!(run(&duplicate, "<r/>").unwrap_err().code, "XTSE1580");
 }
+
+#[test]
+fn expose_reports_a_visibility_increase_before_a_missing_name_and_bad_prefixes_are_xtse0020() {
+    let declared = r#"<xsl:variable name="v" select="0" visibility="private"/>"#;
+    // The same rule raises v's visibility and names a missing component: the raise is reported.
+    assert_eq!(
+        expose_error(
+            declared,
+            r#"<xsl:expose component="variable" names="v missing" visibility="public"/>"#
+        ),
+        Err("XTSE3010".into())
+    );
+    assert_eq!(
+        expose_error(
+            declared,
+            r#"<xsl:expose component="variable" names="nope:*" visibility="public"/>"#
+        ),
+        Err("XTSE0020".into())
+    );
+}

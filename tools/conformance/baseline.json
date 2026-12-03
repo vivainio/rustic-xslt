@@ -9144,6 +9144,10 @@
     ],
     [
       "expose",
+      "expose-911"
+    ],
+    [
+      "expose",
       "expose-912a"
     ],
     [
@@ -9189,6 +9193,10 @@
     [
       "expose",
       "expose-925"
+    ],
+    [
+      "expose",
+      "expose-927"
     ],
     [
       "expression",

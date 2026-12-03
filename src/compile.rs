@@ -6237,7 +6237,7 @@ fn parse_name_pattern(n: Node<'_, '_>, text: &str, kind: &str) -> Result<NamePat
     if let Some(prefix) = text.strip_suffix(":*") {
         let uri = n
             .lookup_namespace_uri(Some(prefix))
-            .ok_or_else(|| static_error(n, "XTSE0280", "undeclared prefix in xsl:expose names"))?;
+            .ok_or_else(|| static_error(n, "XTSE0020", "undeclared prefix in xsl:expose names"))?;
         return Ok(NamePattern {
             uri: Some(uri.to_owned()),
             local: None,
@@ -6404,6 +6404,7 @@ fn validate_exposes(root: Node<'_, '_>) -> Result<(), Diagnostic> {
         // Components named explicitly are checked; wildcards only adjust what they may.
         let mut matched: Vec<usize> = vec![];
         let mut explicit: Vec<usize> = vec![];
+        let mut missing: Option<Diagnostic> = None;
         for pattern in &rule.patterns {
             let found: Vec<usize> = declared
                 .iter()
@@ -6425,11 +6426,13 @@ fn validate_exposes(root: Node<'_, '_>) -> Result<(), Diagnostic> {
                 .collect();
             let wildcard = pattern.local.is_none();
             if found.is_empty() && !wildcard {
-                return Err(static_error(
-                    root,
-                    "XTSE3020",
-                    "xsl:expose names a component the package does not declare",
-                ));
+                missing.get_or_insert_with(|| {
+                    static_error(
+                        root,
+                        "XTSE3020",
+                        "xsl:expose names a component the package does not declare",
+                    )
+                });
             }
             if !wildcard {
                 explicit.extend(found.iter().copied());
@@ -6456,6 +6459,9 @@ fn validate_exposes(root: Node<'_, '_>) -> Result<(), Diagnostic> {
                     "a component cannot be exposed as abstract unless it is declared abstract",
                 ));
             }
+            if let Some(error) = missing {
+                return Err(error);
+            }
             continue;
         }
         for &index in &explicit {
@@ -6474,6 +6480,9 @@ fn validate_exposes(root: Node<'_, '_>) -> Result<(), Diagnostic> {
                     ),
                 ));
             }
+        }
+        if let Some(error) = missing {
+            return Err(error);
         }
         for &index in &matched {
             let may_change = match declared[index].visibility.as_deref() {
@@ -6509,8 +6518,6 @@ fn validate_exposes(root: Node<'_, '_>) -> Result<(), Diagnostic> {
     });
     Ok(())
 }
-/// `xsl:accept`: change how the using package sees the used package's components. Visibility can
-/// only be reduced (XTSE3040); `hidden` removes a component from the using package altogether.
 /// A name token in `xsl:accept` that is not a wildcard cannot name a component the same
 /// `xsl:use-package` overrides (XTSE3051).
 fn check_accept_against_overrides(use_package: Node<'_, '_>) -> Result<(), Diagnostic> {
@@ -6564,6 +6571,8 @@ fn check_accept_against_overrides(use_package: Node<'_, '_>) -> Result<(), Diagn
     Ok(())
 }
 
+/// `xsl:accept`: change how the using package sees the used package's components. Visibility can
+/// only be reduced (XTSE3040); `hidden` removes a component from the using package altogether.
 fn apply_accept(c: Node<'_, '_>, package: usize) -> Result<(), Diagnostic> {
     let rank = |visibility: &str| match visibility {
         "hidden" => -1,
