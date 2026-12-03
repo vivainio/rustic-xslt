@@ -490,3 +490,98 @@ pub(crate) fn analyze(
     }
     Ok(segments)
 }
+
+fn escape_xml(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+}
+/// The serialized `fn:analyze-string-result` tree for `fn:analyze-string`.
+pub(crate) fn analyze_xml(
+    input: &str,
+    pattern: &str,
+    flags: &str,
+    budget: &mut Budget,
+) -> Result<String, Diagnostic> {
+    let regex = compile(pattern, flags, budget)?;
+    if regex.is_match("", budget)? {
+        return Err(error("FORX0003", "pattern matches an empty string"));
+    }
+    budget.charge(
+        input
+            .len()
+            .saturating_add(1)
+            .saturating_mul(pattern.len().saturating_add(1)),
+    )?;
+    let mut xml =
+        String::from("<analyze-string-result xmlns=\"http://www.w3.org/2005/xpath-functions\">");
+    let mut previous = 0;
+    for captures in regex.find_all(input, budget)? {
+        budget.tick()?;
+        let (start, end) = captures[0].unwrap();
+        if start > previous {
+            xml.push_str("<non-match>");
+            xml.push_str(&escape_xml(&input[previous..start]));
+            xml.push_str("</non-match>");
+        }
+        xml.push_str("<match>");
+        // Groups nest by position: walk the match text opening and closing group elements.
+        let mut groups: Vec<(usize, usize, usize)> = captures
+            .iter()
+            .enumerate()
+            .skip(1)
+            .filter_map(|(number, span)| span.map(|(s, e)| (number, s, e)))
+            .collect();
+        groups.sort_by_key(|&(number, s, e)| (s, std::cmp::Reverse(e), number));
+        let mut open: Vec<usize> = vec![];
+        let mut position = start;
+        let mut index = 0;
+        loop {
+            // Close groups that end here, then open groups that start here.
+            while let Some(&top) = open.last() {
+                let (_, _, e) = groups.iter().find(|g| g.0 == top).copied().unwrap();
+                if e == position {
+                    open.pop();
+                    xml.push_str("</group>");
+                } else {
+                    break;
+                }
+            }
+            while index < groups.len() && groups[index].1 == position {
+                let (number, _, e) = groups[index];
+                xml.push_str(&format!("<group nr=\"{number}\">"));
+                index += 1;
+                if e == position {
+                    xml.push_str("</group>");
+                } else {
+                    open.push(number);
+                }
+            }
+            if position >= end {
+                break;
+            }
+            // The next boundary: the end of the innermost open group or the next group start.
+            let next_end = open
+                .last()
+                .map(|top| groups.iter().find(|g| g.0 == *top).unwrap().2);
+            let next_start = groups.get(index).map(|g| g.1);
+            let boundary = [next_end, next_start, Some(end)]
+                .into_iter()
+                .flatten()
+                .min()
+                .unwrap();
+            xml.push_str(&escape_xml(&input[position..boundary]));
+            position = boundary;
+        }
+        xml.push_str("</match>");
+        previous = end;
+    }
+    if previous < input.len() {
+        xml.push_str("<non-match>");
+        xml.push_str(&escape_xml(&input[previous..]));
+        xml.push_str("</non-match>");
+    }
+    xml.push_str("</analyze-string-result>");
+    budget.charge(xml.len())?;
+    Ok(xml)
+}

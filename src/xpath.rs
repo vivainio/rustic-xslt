@@ -2073,6 +2073,7 @@ fn function_arity(name: &str) -> Option<(usize, usize)> {
         "matches" => (2, 3),
         "replace" => (3, 4),
         "tokenize" => (1, 3),
+        "analyze-string" => (2, 3),
         "concat" => (2, usize::MAX),
         name if name
             .strip_prefix("xs:")
@@ -3751,6 +3752,18 @@ fn call_named<'a>(
             }
         } else {
             document?
+        }
+    } else if name == "analyze-string" {
+        let input = crate::string_functions::string(&args[0], true, backwards)?;
+        let pattern = crate::string_functions::string(&args[1], false, backwards)?;
+        let flags = match args.get(2) {
+            Some(value) => crate::string_functions::string(value, false, backwards)?,
+            None => String::new(),
+        };
+        let xml = crate::regex_functions::analyze_xml(&input, &pattern, &flags, budget)?;
+        match vars.runtime.clone() {
+            Some(runtime) => runtime.trees.construct(xml, None, "XPTY0004")?,
+            None => crate::trees::Trees::leaked(1 << 24).construct(xml, None, "XPTY0004")?,
         }
     } else if name == "json-to-xml" {
         let text = match args[0].as_slice() {

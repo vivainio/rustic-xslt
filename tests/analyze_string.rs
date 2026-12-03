@@ -78,3 +78,22 @@ fn the_input_must_be_a_single_string() {
     assert_eq!(code("1"), "XPTY0004");
     assert_eq!(code("('a', 'b')"), "XPTY0004");
 }
+
+#[test]
+fn the_function_returns_an_analyze_string_result_tree() {
+    let body = r#"<xsl:copy-of select="analyze-string('ab12c', '(\d)(\d)?')"/>"#;
+    let out = Stylesheet::compile(&format!(r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:template match="/">{body}</xsl:template></xsl:stylesheet>"#))
+        .unwrap()
+        .transform("<d/>")
+        .unwrap();
+    assert!(
+        out.contains(r#"<non-match>ab</non-match><match><group nr="1">1</group><group nr="2">2</group></match><non-match>c</non-match>"#),
+        "{out}"
+    );
+    let nested = run(
+        r#"<xsl:value-of select="analyze-string('xay', '(a)')/*/*[2]/*/@nr"/>"#,
+        "<d/>",
+    )
+    .unwrap();
+    assert_eq!(nested, "1");
+}
