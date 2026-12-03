@@ -477,6 +477,18 @@ fn declaring_an_exposed_component_outside_override_conflicts() {
     );
 }
 #[test]
+fn accepting_a_name_the_same_use_package_overrides_is_an_error() {
+    let source = |names: &str| {
+        format!(
+            r#"<xsl:use-package name="urn:lib"><xsl:accept component="template" names="{names}" visibility="final"/><xsl:override><xsl:template name="open">x</xsl:template></xsl:override></xsl:use-package>"#
+        )
+    };
+    assert_eq!(lib_error(&source("open")), Err("XTSE3051".into()));
+    // Wildcards and other names are fine.
+    assert!(lib_error(&source("*")).is_ok());
+    assert!(lib_error(&source("shared")).is_ok());
+}
+#[test]
 fn two_packages_exporting_one_name_conflict_unless_one_is_accepted_hidden() {
     assert_eq!(
         lib_error(r#"<xsl:use-package name="urn:lib"/><xsl:use-package name="urn:other"/>"#),

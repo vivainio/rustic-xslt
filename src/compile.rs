@@ -4565,6 +4565,7 @@ fn declarations(
                 // The package itself was loaded with the imports; its overrides are declarations
                 // of this module, so they outrank the package's own components.
                 attrs(n, &["name", "package-version"])?;
+                check_accept_against_overrides(n)?;
                 let used_package = USE_PACKAGE_IDS.with(|ids| {
                     ids.borrow()
                         .get(&(module_fingerprint(n), n.range().start))
@@ -6481,6 +6482,59 @@ fn validate_exposes(root: Node<'_, '_>) -> Result<(), Diagnostic> {
 }
 /// `xsl:accept`: change how the using package sees the used package's components. Visibility can
 /// only be reduced (XTSE3040); `hidden` removes a component from the using package altogether.
+/// A name token in `xsl:accept` that is not a wildcard cannot name a component the same
+/// `xsl:use-package` overrides (XTSE3051).
+fn check_accept_against_overrides(use_package: Node<'_, '_>) -> Result<(), Diagnostic> {
+    let is_xsl = |n: &Node<'_, '_>, name: &str| {
+        n.is_element() && n.tag_name().namespace() == Some(XSL) && n.tag_name().name() == name
+    };
+    let overridden: Vec<(String, String, Option<usize>)> = use_package
+        .children()
+        .filter(|c| is_xsl(c, "override"))
+        .flat_map(|o| o.children().filter(|d| d.is_element()).collect::<Vec<_>>())
+        .filter(|d| d.tag_name().namespace() == Some(XSL))
+        .filter_map(|d| {
+            let kind = d.tag_name().name();
+            let name = component_name(d, d.attribute("name")?).ok()?;
+            let arity = (kind == "function").then(|| {
+                d.children()
+                    .filter(|p| is_xsl(p, "param"))
+                    .count()
+            });
+            Some((kind.to_owned(), name, arity))
+        })
+        .collect();
+    for accept in use_package.children().filter(|c| is_xsl(c, "accept")) {
+        let component = accept.attribute("component").map(str::trim).unwrap_or("*");
+        let Some(names) = accept.attribute("names") else {
+            continue;
+        };
+        for token in names.split_whitespace() {
+            let Ok(pattern) = parse_name_pattern(accept, token, component) else {
+                continue;
+            };
+            let (Some(uri), Some(local)) = (&pattern.uri, &pattern.local) else {
+                continue;
+            };
+            for (kind, name, arity) in &overridden {
+                let (name_uri, name_local) = split_name(name);
+                if (component == "*" || component == kind)
+                    && name_uri.unwrap_or_default() == *uri
+                    && name_local == *local
+                    && pattern.arity.is_none_or(|a| *arity == Some(a))
+                {
+                    return Err(static_error(
+                        accept,
+                        "XTSE3051",
+                        format!("xsl:accept names {token}, which the same xsl:use-package overrides"),
+                    ));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 fn apply_accept(c: Node<'_, '_>, package: usize) -> Result<(), Diagnostic> {
     let rank = |visibility: &str| match visibility {
         "hidden" => -1,
