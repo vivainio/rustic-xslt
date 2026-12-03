@@ -8216,6 +8216,10 @@
     ],
     [
       "error",
+      "error-3120a"
+    ],
+    [
+      "error",
       "error-3125a"
     ],
     [
@@ -11509,6 +11513,14 @@
     [
       "iterate",
       "iterate-009"
+    ],
+    [
+      "iterate",
+      "iterate-010"
+    ],
+    [
+      "iterate",
+      "iterate-011"
     ],
     [
       "iterate",
