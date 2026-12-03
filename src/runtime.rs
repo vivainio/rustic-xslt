@@ -1751,6 +1751,21 @@ pub(crate) fn execute_function<'a>(
     Ok(captured)
 }
 
+/// xsl:value-of atomizes its sequence, which is impossible for maps and functions (FOTY0013).
+#[inline(never)]
+fn reject_function_items(value: &[Item<'_>]) -> Result<(), Diagnostic> {
+    if value
+        .iter()
+        .any(|item| matches!(item, Item::Map(_) | Item::Function(_)))
+    {
+        return Err(Diagnostic::new(
+            "FOTY0013",
+            "maps and functions cannot be atomized",
+            "run",
+        ));
+    }
+    Ok(())
+}
 /// Build the tree for a variable body. Kept out of line: the task loop recurses deeply and its
 /// frame size matters.
 #[inline(never)]
@@ -2664,6 +2679,7 @@ fn run_tasks_inner<'a>(
                         for _ in &v {
                             budget.tick()?;
                         }
+                        reject_function_items(&v)?;
                         let text = xpath::simple_string(
                             &v,
                             &separator,

@@ -278,3 +278,17 @@ fn simple_content_atomizes_arrays_into_their_members() {
         .unwrap();
     assert_eq!(out, "1 2 A|1-2-3");
 }
+
+#[test]
+fn simple_content_cannot_atomize_maps_or_functions() {
+    for select in ["map { 'a': 1 }", "concat#2"] {
+        let sheet = format!(
+            r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:template match="/"><xsl:value-of select="{select}"/></xsl:template></xsl:stylesheet>"#
+        );
+        let error = rust_xslt::Stylesheet::compile(&sheet)
+            .unwrap()
+            .transform("<d/>")
+            .unwrap_err();
+        assert_eq!(error.code, "FOTY0013", "{select}");
+    }
+}
