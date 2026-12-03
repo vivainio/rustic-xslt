@@ -42,9 +42,9 @@ The `unicode-90` and `regex-classes` sets enumerate every code point and current
 The gate fails for missing or regressed baseline cases. Other failures and
 harness errors are still named and counted, never reclassified as passes.
 The current gate covers 13,021 cases (every set except `unicode-90` and `regex-classes`)
-and contains 7,212 passing cases; the rest are 611 engine failures, 373 harness
+and contains 7,214 passing cases; the rest are 609 engine failures, 373 harness
 errors and 4,825 processor-profile exclusions. Do not present the
-7,212 cases as an applicable-suite pass rate. The runner evaluates spec
+7,214 cases as an applicable-suite pass rate. The runner evaluates spec
 dependencies against an XSLT 3.0 processor (one that does not implement the
 processor-defined `combinations_for_numbering` sequences such as circled digits, so those cases
 are exclusions, not passes or failures); three XSLT 2.0-only pattern
@@ -97,7 +97,7 @@ python3 tools/conformance/qt3.py /path/to/qt3tests \
   --baseline tools/conformance/qt3-baseline.json
 ```
 
-The current selection contains 27,212 cases: 18,793 pass, 390 engine failures, 784
+The current selection contains 27,214 cases: 18,793 pass, 390 engine failures, 784
 harness errors and 7,115 profile exclusions. All 18,793 passing cases are recorded
 in a gate.
 Counts describe this selected development workload, not a conformance rate.
