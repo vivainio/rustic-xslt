@@ -5275,8 +5275,16 @@ fn declarations(
                         static_error(n, "XTSE0010", "character-map requires a name")
                     })?,
                 )?;
-                if character_maps.contains_key(&id) {
+                // The same name at a higher import precedence replaces the earlier map; only
+                // two maps of equal precedence collide.
+                let precedence_key = format!("character-map:{id}");
+                let earlier = global_precedence.get(&precedence_key).copied();
+                if earlier == Some(precedence) {
                     return Err(static_error(n, "XTSE1580", "duplicate character map"));
+                }
+                let outranked = earlier.is_some_and(|earlier| earlier > precedence);
+                if !outranked {
+                    global_precedence.insert(precedence_key, precedence);
                 }
                 let uses = n
                     .attribute("use-character-maps")
@@ -5311,7 +5319,9 @@ fn declarations(
                     };
                     entries.push((ch, required(c, "string")?.to_owned()));
                 }
-                character_maps.insert(id, (uses, entries));
+                if !outranked {
+                    character_maps.insert(id, (uses, entries));
+                }
             }
             "attribute-set" => {
                 attrs(

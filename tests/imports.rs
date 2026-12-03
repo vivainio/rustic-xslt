@@ -9,6 +9,9 @@ fn module(name: &str) -> Result<String, Diagnostic> {
         "mid.xsl" => {
             r#"<xsl:import href="base.xsl"/><xsl:variable name="v" select="'mid'"/><xsl:template match="r">[mid r:<xsl:apply-imports/>]</xsl:template><xsl:template name="hello">mid hello</xsl:template><xsl:function name="f:who"><xsl:sequence select="'mid'"/></xsl:function>"#
         }
+        "cmap.xsl" => {
+            r#"<xsl:character-map name="m"><xsl:output-character character="$" string="low"/></xsl:character-map>"#
+        }
         "other.xsl" => r#"<xsl:template match="b">other b</xsl:template>"#,
         "late.xsl" => r#"<xsl:import href="other.xsl"/>"#,
         _ => {
@@ -649,4 +652,19 @@ fn overriding_template_rules_must_name_a_mode() {
             "{attrs}: {code}"
         );
     }
+}
+
+#[test]
+fn a_character_map_overrides_an_imported_one_of_the_same_name() {
+    let main = |extra: &str| {
+        format!(
+            r#"<xsl:import href="cmap.xsl"/><xsl:output method="xml" omit-xml-declaration="yes" use-character-maps="m"/><xsl:character-map name="m"><xsl:output-character character="$" string="high"/></xsl:character-map>{extra}<xsl:template match="/"><o>$</o></xsl:template>"#
+        )
+    };
+    assert_eq!(run(&main(""), "<r/>").unwrap(), "<o xmlns:f=\"urn:f\">high</o>");
+    // Two maps with the same name and the same precedence still collide.
+    let duplicate = main(
+        r#"<xsl:character-map name="m"><xsl:output-character character="$" string="x"/></xsl:character-map>"#,
+    );
+    assert_eq!(run(&duplicate, "<r/>").unwrap_err().code, "XTSE1580");
 }
