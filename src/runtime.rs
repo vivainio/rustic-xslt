@@ -523,6 +523,13 @@ fn finish_capture(
         Capture::Attribute(name) => output.attribute(name, value),
         Capture::Namespace(prefix) => {
             const XML: &str = "http://www.w3.org/XML/1998/namespace";
+            if value.is_empty() {
+                return Err(Diagnostic::new(
+                    "XTDE0930",
+                    "xsl:namespace produced a zero-length string",
+                    "run",
+                ));
+            }
             if value == "http://www.w3.org/2000/xmlns/" {
                 return Err(Diagnostic::new(
                     "XTDE0905",

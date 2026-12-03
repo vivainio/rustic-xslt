@@ -344,6 +344,7 @@ fn priority_and_namespace_instruction_values_are_validated() {
         .unwrap_or_default()
     };
     assert_eq!(namespace("p", "urn:p"), "");
+    assert_eq!(namespace("p", ""), "XTDE0930");
     assert_eq!(namespace("p", "http://www.w3.org/2000/xmlns/"), "XTDE0905");
     assert_eq!(namespace("xmlns", "urn:p"), "XTDE0920");
     assert_eq!(namespace("xml", "urn:p"), "XTDE0925");
