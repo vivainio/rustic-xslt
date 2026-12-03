@@ -174,6 +174,7 @@ pub(crate) struct DynamicSort {
     pub order: Option<Vec<Expr>>,
     pub case_order: Option<Vec<Expr>>,
     pub collation: Option<Vec<Expr>>,
+    pub lang: Option<Vec<Expr>>,
 }
 #[derive(Debug, Clone)]
 pub(crate) struct Sort {
@@ -195,6 +196,7 @@ impl Sort {
                 &self.dynamic.order,
                 &self.dynamic.case_order,
                 &self.dynamic.collation,
+                &self.dynamic.lang,
             ]
             .into_iter()
             .flatten()
@@ -2255,6 +2257,7 @@ fn sort_key(
         order: dynamic_attr("order")?,
         case_order: dynamic_attr("case-order")?,
         collation: dynamic_attr("collation")?,
+        lang: dynamic_attr("lang")?,
     };
     let numeric = match c.attribute("data-type").unwrap_or("text") {
         _ if dynamic.data_type.is_some() => false,

@@ -90,3 +90,22 @@ fn numbers_sort_numerically_without_a_data_type_and_mixed_types_are_an_error() {
         .unwrap_err();
     assert_eq!(error.code, "XTDE1030");
 }
+
+#[test]
+fn a_dynamic_sort_language_must_be_valid() {
+    let sheet = |lang: &str| {
+        format!(
+            r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output method="text"/><xsl:param name="l" select="'{lang}'"/><xsl:template match="/"><xsl:for-each select="(2, 1)"><xsl:sort select="." lang="{{$l}}"/><xsl:value-of select="."/></xsl:for-each></xsl:template></xsl:stylesheet>"#
+        )
+    };
+    let ok = rust_xslt::Stylesheet::compile(&sheet("de"))
+        .unwrap()
+        .transform("<d/>")
+        .unwrap();
+    assert_eq!(ok, "12");
+    let error = rust_xslt::Stylesheet::compile(&sheet("not a language"))
+        .unwrap()
+        .transform("<d/>")
+        .unwrap_err();
+    assert_eq!(error.code, "XTDE0030");
+}

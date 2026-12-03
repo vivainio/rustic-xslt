@@ -70,6 +70,12 @@ fn resolve<'a>(
         }
         settings.case_order = v;
     }
+    if let Some(v) = text(&sort.dynamic.lang, budget)?
+        && !v.is_empty()
+        && crate::string_type::StringType::Language.cast(&v).is_err()
+    {
+        return Err(invalid("lang"));
+    }
     if let Some(v) = text(&sort.dynamic.collation, budget)? {
         settings.collation = Some(Collation::parse(&v).map_err(|mut e| {
             e.code = "XTDE1035".into();
