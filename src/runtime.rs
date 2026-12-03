@@ -83,6 +83,8 @@ impl<'a> Supplied<'a> {
     }
 }
 enum Task<'a> {
+    /// Set the captured substrings that templates applied from xsl:analyze-string bodies see.
+    SetAnalyzeGroups(Option<Vec<String>>),
     Apply(Focus<'a>, usize, String, Rc<Supplied<'a>>, Option<Rule>),
     ApplyArguments(
         Vec<Focus<'a>>,
@@ -3588,6 +3590,7 @@ fn run_tasks_inner<'a>(
                                     error
                                 })?;
                         let total = segments.len();
+                        tasks.push(Task::SetAnalyzeGroups(xpath::analyze_groups()));
                         for (index, segment) in segments.into_iter().enumerate().rev() {
                             let (body, text, groups) = match segment {
                                 crate::regex_functions::Segment::Match(groups) => {
@@ -3598,6 +3601,7 @@ fn run_tasks_inner<'a>(
                                 }
                             };
                             let mut inner = (*env).clone();
+                            let group_text: Vec<String> = groups.clone();
                             inner.insert(
                                 xpath::REGEX_GROUPS.into(),
                                 groups.into_iter().map(Item::String).collect(),
@@ -3619,6 +3623,7 @@ fn run_tasks_inner<'a>(
                                     rule: None,
                                 },
                             ));
+                            tasks.push(Task::SetAnalyzeGroups(Some(group_text)));
                         }
                     }
                     Instruction::UseSets(names) => {
@@ -4054,6 +4059,9 @@ fn run_tasks_inner<'a>(
                 finish_capture(kind, value, &mut output, budget)?;
             }
             Task::RestoreRaw(was_raw) => restore_raw(&mut captures, was_raw),
+            Task::SetAnalyzeGroups(groups) => {
+                xpath::set_analyze_groups(groups);
+            }
             Task::Escaping(previous) => {
                 output.set_unescaped(previous);
             }

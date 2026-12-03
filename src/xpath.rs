@@ -405,6 +405,18 @@ pub(crate) struct KeyDefinition {
 pub(crate) const CURRENT_ITEM: &str = "\u{0}current-item";
 pub(crate) const CURRENT_GROUP: &str = "\u{0}current-group";
 pub(crate) const REGEX_GROUPS: &str = "\u{0}regex-groups";
+thread_local! {
+    /// The captured substrings of the segment being processed by `xsl:analyze-string`, which
+    /// templates applied from its bodies see (their own environment has none).
+    static ANALYZE_GROUPS: std::cell::RefCell<Option<Vec<String>>> =
+        const { std::cell::RefCell::new(None) };
+}
+pub(crate) fn analyze_groups() -> Option<Vec<String>> {
+    ANALYZE_GROUPS.with(|g| g.borrow().clone())
+}
+pub(crate) fn set_analyze_groups(groups: Option<Vec<String>>) -> Option<Vec<String>> {
+    ANALYZE_GROUPS.with(|g| std::mem::replace(&mut *g.borrow_mut(), groups))
+}
 pub(crate) const CURRENT_KEY: &str = "\u{0}current-grouping-key";
 const DYNAMIC_LOOKUP_CONTEXT: &str = "\u{0}dynamic-lookup-context";
 /// Namespace-map key carrying the static default collation URI of an expression.
@@ -3824,7 +3836,19 @@ fn call_named<'a>(
         let groups = vars.get(REGEX_GROUPS);
         match groups.and_then(|g| g.get(index as usize).filter(|_| index >= 0.0)) {
             Some(group) => vec![group.clone()],
-            None => vec![Item::String(String::new())],
+            None => {
+                let inherited = if groups.is_none() {
+                    analyze_groups()
+                } else {
+                    None
+                };
+                match inherited
+                    .and_then(|g| g.get(index as usize).cloned().filter(|_| index >= 0.0))
+                {
+                    Some(group) => vec![Item::String(group)],
+                    None => vec![Item::String(String::new())],
+                }
+            }
         }
     } else if matches!(name, "accumulator-before" | "accumulator-after") {
         call_accumulator(
@@ -5069,6 +5093,8 @@ fn call_user_function_inner<'a>(
         crate::collation::Collation::Codepoint,
         crate::collation::Collation::codepoint_uri().into(),
     );
+    // regex-group() is empty inside a stylesheet function.
+    let caller_groups = set_analyze_groups(None);
     let result = match &function.body {
         UserFunctionBody::Expression(body) => {
             // A grown stack segment starts here, so expression nesting restarts at zero.
@@ -5106,6 +5132,7 @@ fn call_user_function_inner<'a>(
     };
     budget.function_depth -= 1;
     crate::collation::Collation::replace_current(caller_collation.0, caller_collation.1);
+    set_analyze_groups(caller_groups);
     let result = result?;
     match &function.result {
         Some(ty) => ty.convert(result, "XTTE0780"),

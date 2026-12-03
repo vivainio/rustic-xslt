@@ -52,3 +52,15 @@ fn the_instruction_reports_bad_patterns_and_flags_with_its_own_codes() {
     assert_eq!(run(r#"regex="(""#), "XTDE1140");
     assert_eq!(run(r#"regex="a" flags="z""#), "XTDE1145");
 }
+
+#[test]
+fn templates_applied_from_a_matching_body_see_the_captured_groups() {
+    let sheet = r#"<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output method="text"/><xsl:variable name="root" select="/"/>
+        <xsl:template match="/"><xsl:analyze-string select="'a1b2'" regex="([a-z])([0-9])"><xsl:matching-substring><xsl:apply-templates select="$root" mode="m"/>;</xsl:matching-substring></xsl:analyze-string>|<xsl:value-of select="regex-group(1)"/></xsl:template>
+        <xsl:template match="/" mode="m"><xsl:value-of select="regex-group(2), regex-group(1)" separator=""/></xsl:template></xsl:stylesheet>"#;
+    let out = Stylesheet::compile(sheet)
+        .unwrap()
+        .transform("<d/>")
+        .unwrap();
+    assert_eq!(out, "1a;2b;|");
+}
